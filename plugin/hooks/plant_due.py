@@ -254,8 +254,15 @@ def plants_message(path, declaration, fresh):
             "Change that break's `replace`, and its `with` to match, until it "
             "does. Then re-run it."
         )
+    # The re-run is the skill's, not a bare `canfail`: nothing puts canfail on
+    # the path, and an agent told to run it reaches for an unpinned install.
+    # The edit that caused this notice has also left the tree changed, and a
+    # plant can only be scored against a clean one.
     footer.append(
-        "To re-run: `canfail {}` from {} replays every plant it declares.".format(
+        "To re-run: commit or set this change aside first, because a plant is "
+        "only scored against a clean tree. Then run `/seen-to-fail` with the "
+        "check's name, which replays that check's plants with the pinned "
+        "canfail. The declaration is {} and its paths are read from {}.".format(
             DECLARATION, base
         )
     )

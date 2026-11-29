@@ -174,6 +174,16 @@ class AnAnchoredFile(HookCase):
         self.assertIn(str(self.repo / "canfail.json"), text)
         self.assertNotIn("re-anchoring", text)
 
+    def test_the_rerun_it_names_is_the_skill_and_not_a_bare_canfail(self):
+        # Nothing puts canfail on the path. A message that says "run canfail"
+        # sends the agent to an unpinned install, on a tree the edit has just
+        # changed.
+        path = self.one_plant()
+        text = self.said(self.run_hook(self.payload(path)))
+        self.assertIn("`/seen-to-fail`", text)
+        self.assertIn("clean tree", text)
+        self.assertNotIn("`canfail ", text)
+
     def test_a_missing_anchor_means_the_plant_needs_reanchoring(self):
         path = self.one_plant(source="LIMIT = 11\nprint(LIMIT)\n")
         text = self.said(self.run_hook(self.payload(path)))

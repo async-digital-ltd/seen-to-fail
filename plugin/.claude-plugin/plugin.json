@@ -8,6 +8,14 @@
   "homepage": "https://github.com/async-digital-ltd/seen-to-fail/tree/main/plugin",
   "repository": "https://github.com/async-digital-ltd/seen-to-fail",
   "license": "MIT",
+  "network": {
+    "hosts": [
+      "raw.githubusercontent.com",
+      "pypi.org",
+      "files.pythonhosted.org",
+      "github.com"
+    ]
+  },
   "keywords": [
     "canfail",
     "testing",
