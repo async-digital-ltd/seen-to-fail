@@ -19,9 +19,10 @@ check exists to catch. Finding it is step 4, and it is the hard part.
 
 The argument this run was given is between the quotes: "$ARGUMENTS".
 
-- `ci`: read `${CLAUDE_SKILL_DIR}/ci.md` and follow that file. Nothing below
-  applies.
-- Empty: work through every step below, for every check.
+- `ci`: read `ci.md`, which sits beside this file at
+  `${CLAUDE_SKILL_DIR}/ci.md`, and follow it. Nothing below applies.
+- Empty, or a placeholder nothing filled in: work through every step below, for
+  every check.
 - Anything else names the checks to cover, by a check's name or by the plant a
   hook notice named. Work through every step for those, and list the others in
   the report as not run.

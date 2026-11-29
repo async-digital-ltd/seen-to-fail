@@ -42,13 +42,14 @@ and a commit cannot.
 - Any other action: look up its release commit now.
 
   ```sh
-  git ls-remote --tags https://github.com/OWNER/REPO
+  git ls-remote --tags --sort=-v:refname https://github.com/OWNER/REPO
   ```
 
-  Take the newest release tag. Where the list carries a second line for that
-  tag ending `^{}`, the tag is annotated and that line holds the commit: use
-  it. The line without `^{}` is then the tag object, which is not a commit. A
-  commit written from memory is a guess, so every pin comes from that list.
+  Take the newest full release tag, which that order puts first. Where the
+  list carries a second line for that tag ending `^{}`, the tag is annotated
+  and that line holds the commit: use it. The line without `^{}` is then the
+  tag object, which is not a commit. A commit written from memory is a guess,
+  so every pin comes from that list.
 
 - `canfail-action` itself: the pin in the template, as it stands. Its
   requirements file at that commit is the one `/seen-to-fail` installs from, so
@@ -88,8 +89,8 @@ jobs:
 What each part is for, so that a change to one is a decision:
 
 - **`schedule` and `workflow_dispatch`** are the default: one run a week, at a
-  minute off the hour because GitHub delays the busy ones, and a button for a
-  run wanted sooner. Add a `pull_request` trigger only if the user asks.
+  minute off the hour, when fewer runs are queued, and a button for a run
+  wanted sooner. Add a `pull_request` trigger only if the user asks.
 - **`permissions: contents: read`** is all the job needs. It reads the
   repository and writes nothing.
 - **`persist-credentials: false`** keeps the checkout's token out of the
