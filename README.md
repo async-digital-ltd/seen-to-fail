@@ -70,6 +70,14 @@ output. The action's
 [README](https://github.com/async-digital-ltd/canfail-action#readme) lists its
 inputs and what each way of failing means. Pin it by SHA, as above.
 
+To have a coding agent write the declaration, there is a Claude Code plugin in
+[`plugin/`](plugin/README.md). Its `/seen-to-fail` skill surveys a repository's
+checks, plants the defect each one exists to catch, runs it with `canfail`, and
+writes into `canfail.json` only the plants it saw caught. `/seen-to-fail ci`
+adds a workflow that runs the action as above, and a hook tells the agent when
+an edit leaves a plant due a re-run. The plugin's README says how to install it
+and what the hook does on your machine.
+
 **Copy this repository for the ledger and the weekly replay.** The replay runs
 `canfail` over the checkout it runs in and reads `dependsOn` against that
 checkout's history. The published page links every commit into the repository
