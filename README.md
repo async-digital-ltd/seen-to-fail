@@ -54,7 +54,7 @@ repository published the action for that job and runs its own replay through
 it:
 
 ```yaml
-- uses: async-digital-ltd/canfail-action@5ffd94d2598c9f9ce91aecf1122b9296a38b56e7 # v1.0.0
+- uses: async-digital-ltd/canfail-action@8ead9b4fdc34df83fa5d468e1fb6d664401d5ffd # v1.0.1
   with:
     declaration: canfail.json # default
     skip: needsXcode # optional: drop checks this runner cannot run
