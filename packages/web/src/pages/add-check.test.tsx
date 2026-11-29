@@ -236,7 +236,12 @@ describe('the form', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(paths.check('lint-on-push'));
     });
-    expect(screen.queryByRole('button', { name: 'Save check' })).toBeNull();
+    // The router's state moves before React renders the new page, so the old
+    // form can still be mounted here on a busy runner: wait for it to go
+    // (#319). This is the line that shows the form screen was replaced.
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Save check' })).toBeNull();
+    });
   });
 
   /**
