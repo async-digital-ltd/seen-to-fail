@@ -102,9 +102,11 @@ you, such as branch protection or a review bot.
 
 Done when every script, target, workflow step, hook and configured tool has
 either a row or one line saying why it is not a check, such as a build nothing
-gates on or a formatter that only writes. A rule set that is configured while no
-command runs it gets a line too: it is not armed, and no plant can show
-otherwise.
+gates on or a formatter that only writes. A set-up step that can fail, such as a
+migration or a database create, is a check only when no later check would fail
+for the same reason. Otherwise it gets a line naming the check that covers it. A
+rule set that is configured while no command runs it gets a line too: it is not
+armed, and no plant can show otherwise.
 
 ## 4. Find each check's own defect
 
@@ -199,7 +201,10 @@ it printed in the work directory, and read four things off that run:
   and at least 60.
 - **A line it prints on every run, whether it passes or refuses.** That is the
   check's `evidence`. With it `canfail` can tell a check that ran and missed
-  from one that never ran, and without it `blind` means either.
+  from one that never ran, and without it `blind` means either. For a command
+  of chained steps, take the line from the last step: it is printed only once
+  the steps before it have passed, so it shows the step the plant is aimed at
+  ran.
 - **The tree is still clean.** A check that writes files into the tree cannot be
   replayed in place. Put the tree back and mark the check not run.
 
@@ -316,6 +321,44 @@ What a `look` says, and its one repair:
 Those four verdicts are the whole vocabulary of 0.2.1. Any other word means this
 skill is out of date: stop and report the word.
 
+The report holds each verdict and its reason, and nothing the check printed.
+When a verdict cannot be understood without that output, score the plant once
+more from a declaration in the work directory whose `run` keeps a copy and
+hands back the check's own exit status:
+
+```sh
+pytest -q > WORK/tests-output.log 2>&1; status=$?; cat WORK/tests-output.log; exit $status
+```
+
+That form is for a diagnosis only. The `run` that goes into `canfail.json` is
+the check's command as CI runs it.
+
+### Prove the aim
+
+A plant that scored `catches` has shown its check can fail. It has not shown
+that this check was needed for it. Step 6 says a plant gets through every check
+that runs before this one, and only a run can show that. For each plant that
+scored `catches`, write one more declaration in the work directory: each check
+that runs before this one, with the same plant as its only break. Run it the
+same way. Each of those checks must score `blind`, which here is the good
+answer: the earlier check passed with the plant in.
+
+- An earlier check that scores `catches` or `wrong-failure` owns this defect.
+  The plant is not aimed. Rewrite it once, as step 6 says, and prove the aim
+  again. If the second plant is refused earlier too, keep neither and say in
+  the report which earlier check refuses this check's defect.
+- Before you judge an earlier failure, read which test or rule failed. A
+  project can test its own `canfail.json`, for example that every anchor still
+  matches, and such a test fails on any plant that touches a declared anchor.
+  A failure that is about the declaration, and not about the planted defect,
+  leaves the plant aimed.
+- Leave out an earlier check only when it cannot read the planted file, and
+  name each one left out.
+
+Run the same proof over the plants already declared when this run covers their
+check. One that an earlier check refuses is a finding for the report, as step 5
+says, and nothing in the file changes.
+
 A repair that widens `expect` until something matches turns a wrong failure
 into a false catch, and so does hunting for any edit that turns the check red: a
 check that fails on some other defect has not been seen to catch its own. A
@@ -323,8 +366,9 @@ check that could not be made to fail on its own defect is **blind**. It goes in
 the report by name, with every plant tried and the reason `canfail` gave for
 each.
 
-Done for a check when each of its plants has a verdict from a report and no
-plant has had more than its one repair.
+Done for a check when each of its plants has a verdict from a report, each
+plant kept has every earlier check `blind` to it in a report, and no plant has
+had more than its one repair.
 
 ## 8. Write canfail.json
 
