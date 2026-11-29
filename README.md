@@ -54,7 +54,7 @@ repository published the action for that job and runs its own replay through
 it:
 
 ```yaml
-- uses: async-digital-ltd/canfail-action@5ffd94d2598c9f9ce91aecf1122b9296a38b56e7 # v1.0.0
+- uses: async-digital-ltd/canfail-action@8ead9b4fdc34df83fa5d468e1fb6d664401d5ffd # v1.0.1
   with:
     declaration: canfail.json # default
     skip: needsXcode # optional: drop checks this runner cannot run
@@ -69,6 +69,14 @@ from the declaration. The declaration expects `catches` unless a break sets
 output. The action's
 [README](https://github.com/async-digital-ltd/canfail-action#readme) lists its
 inputs and what each way of failing means. Pin it by SHA, as above.
+
+To have a coding agent write the declaration, there is a Claude Code plugin in
+[`plugin/`](plugin/README.md). Its `/seen-to-fail` skill surveys a repository's
+checks, plants the defect each one exists to catch, runs it with `canfail`, and
+writes into `canfail.json` only the plants it saw caught. `/seen-to-fail ci`
+adds a workflow that runs the action as above, and a hook tells the agent when
+an edit leaves a plant due a re-run. The plugin's README says how to install it
+and what the hook does on your machine.
 
 **Copy this repository for the ledger and the weekly replay.** The replay runs
 `canfail` over the checkout it runs in and reads `dependsOn` against that

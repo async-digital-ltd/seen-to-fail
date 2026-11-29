@@ -8,6 +8,7 @@ pnpm lint
 pnpm lint:workflows
 pnpm format:check
 pnpm test
+pnpm test:plugin
 ```
 
 <!-- end generated: contributor-commands -->
@@ -100,14 +101,15 @@ the ones it runs between applying the migrations and starting the server.
 10. Lint the workflows
 11. Check formatting
 12. Test
-13. Check the server starts
-14. Build the client
-15. Check the client bundle against its baseline
-16. Check the ledger reads
-17. Build the published ledger
-18. Check the published output
-19. Keep the published ledger as an artefact
-20. Hand the published ledger to Pages, only if `github.event_name == 'push' && github.ref == 'refs/heads/main'`
+13. Test the plugin's hook
+14. Check the server starts
+15. Build the client
+16. Check the client bundle against its baseline
+17. Check the ledger reads
+18. Build the published ledger
+19. Check the published output
+20. Keep the published ledger as an artefact
+21. Hand the published ledger to Pages, only if `github.event_name == 'push' && github.ref == 'refs/heads/main'`
 
 <!-- end generated: ci-steps -->
 
