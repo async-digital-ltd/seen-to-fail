@@ -154,7 +154,7 @@ Claude Code and select the marketplace in the Marketplaces list.
    claude plugin marketplace remove seen-to-fail
    ```
 
-The first command also deletes the data directory of the plugin. The file
+The `uninstall` command also deletes the data directory of the plugin. The file
 `canfail.json` and the workflow file stay in your repository. They do not use
 the plugin.
 
@@ -165,23 +165,36 @@ file `hooks/hooks.json` gives the command of the hook.
 
 The hook does these operations:
 
-- It runs `python3` with one script from the plugin.
-- It reads `canfail.json` and the file that Claude changed.
-- It keeps one small state file in the data directory of the plugin.
-- It sends a message to Claude in the two conditions below.
+- It runs `python3` with one script from the plugin, `hooks/plant_due.py`.
+- It looks for `canfail.json` in the directory of the changed file. If the file
+  is not there, it looks in each directory above. It reads only one
+  `canfail.json`.
+- It reads the file that Claude changed.
+- It keeps one small state file for each session, in the directory `plant-due`
+  in the data directory of the plugin. The state file records the messages
+  that the hook sent.
+- It deletes each of its state files 7 days after the last change to that file.
+- It sends a message to Claude in the three conditions below.
 
 The hook does not do these operations:
 
 - It does not use the network.
 - It does not stop a change to a file.
+- It does not write in your repository.
+- It does not run a check.
 
-The hook sends a message to Claude in two conditions:
+The hook sends a message to Claude in three conditions:
 
-- Claude changed a file that contains the anchor of a plant, or a script that
-  the command of the check names. The anchor is the text that the plant
-  replaces. The message tells Claude to run the plant again.
-- The anchor of a plant is not in its file one time and one time only. A
-  different message tells Claude that the anchor does not match.
+- Claude changed a file that contains the anchor of a plant, or a file that the
+  command of the check names. The anchor is the text that the plant replaces.
+  The message tells Claude to run the plant again.
+- Claude changed a file, and the anchor of a plant is not in that file one time
+  and one time only. A different message tells Claude to correct the anchor.
+- Claude changed `canfail.json`, and `canfail` cannot read the new contents.
+  The message gives the cause.
+
+The hook sends each message only one time in a session. If an error occurs in
+the hook, the hook stops and sends no message.
 
 The hook does not use the `dependsOn` lists in `canfail.json`.
 
