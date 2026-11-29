@@ -21,7 +21,14 @@ import { fileAt } from './generated.ts';
  */
 const workflowFile = '.github/workflows/replay.yml';
 
-/** Every file that restates the pin, from the repository root. */
+/**
+ * The plugin's files that restate the pin, from the repository root.
+ *
+ * The root README restates it as well, in its example of the action, and is
+ * not held here yet. Its example names an earlier release, and levelling it
+ * means changing the exception that the test of documented paths, in
+ * `readme.test.ts`, keeps for that exact line.
+ */
 const restatedIn = [
   'plugin/skills/seen-to-fail/SKILL.md',
   'plugin/skills/seen-to-fail/ci.md',
