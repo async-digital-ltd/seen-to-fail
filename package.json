@@ -17,7 +17,7 @@
     "test": "pnpm -r test",
     "test:plugin": "python3 plugin/hooks/test_plant_due.py",
     "codegen": "pnpm -r codegen && prettier --write packages/server/src/graphql/generated packages/web/src/graphql/generated",
-    "codegen:check": "pnpm codegen && git diff --exit-code -- packages/server/src/graphql/generated packages/web/src/graphql/generated",
+    "codegen:check": "bash scripts/check-codegen.sh",
     "readme": "node packages/server/src/scripts/write-readme.ts",
     "dev:server": "node packages/server/src/index.ts",
     "dev:web": "pnpm --filter @seen-to-fail/web dev",
