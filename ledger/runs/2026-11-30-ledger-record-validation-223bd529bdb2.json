@@ -1,0 +1,16 @@
+{
+  "checkId": "ledger-record-validation",
+  "runOn": "2026-11-30",
+  "planted": "A run file naming a check that is not in the ledger.",
+  "expected": "The validator refuses the ledger and exits non-zero, and nothing is recorded.",
+  "kind": "configuration",
+  "outcome": "caught",
+  "inconclusiveReason": null,
+  "note": null,
+  "source": "replay",
+  "sourceCommit": "eadfcfdc6b9ffda69391f706e49bff2c4ddf2600",
+  "sourceRunUrl": "https://github.com/async-digital-ltd/seen-to-fail/actions/runs/46449594320",
+  "trigger": "schedule",
+  "tool": "canfail",
+  "toolVersion": "0.2.1"
+}

@@ -1,0 +1,16 @@
+{
+  "checkId": "ci-lint",
+  "runOn": "2026-11-30",
+  "planted": "The filter hook drops the promise navigate returns without marking it as dropped, which the type check accepts.",
+  "expected": "The lint fails.",
+  "kind": "missing-case",
+  "outcome": "caught",
+  "inconclusiveReason": null,
+  "note": null,
+  "source": "replay",
+  "sourceCommit": "eadfcfdc6b9ffda69391f706e49bff2c4ddf2600",
+  "sourceRunUrl": "https://github.com/async-digital-ltd/seen-to-fail/actions/runs/46449594320",
+  "trigger": "schedule",
+  "tool": "canfail",
+  "toolVersion": "0.2.1"
+}
