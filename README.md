@@ -54,7 +54,7 @@ repository published the action for that job and runs its own replay through
 it:
 
 ```yaml
-- uses: async-digital-ltd/canfail-action@5ffd94d2598c9f9ce91aecf1122b9296a38b56e7 # v1.0.0
+- uses: async-digital-ltd/canfail-action@8ead9b4fdc34df83fa5d468e1fb6d664401d5ffd # v1.0.1
   with:
     declaration: canfail.json # default
     skip: needsXcode # optional: drop checks this runner cannot run
@@ -69,6 +69,14 @@ from the declaration. The declaration expects `catches` unless a break sets
 output. The action's
 [README](https://github.com/async-digital-ltd/canfail-action#readme) lists its
 inputs and what each way of failing means. Pin it by SHA, as above.
+
+To have a coding agent write the declaration, there is a Claude Code plugin in
+[`plugin/`](plugin/README.md). Its `/seen-to-fail` skill surveys a repository's
+checks, plants the defect each one exists to catch, runs it with `canfail`, and
+writes into `canfail.json` only the plants it saw caught. `/seen-to-fail ci`
+adds a workflow that runs the action as above, and a hook tells the agent when
+an edit leaves a plant due a re-run. The plugin's README says how to install it
+and what the hook does on your machine.
 
 **Copy this repository for the ledger and the weekly replay.** The replay runs
 `canfail` over the checkout it runs in and reads `dependsOn` against that
@@ -131,8 +139,8 @@ cp .env.example .env
 
 `.env` holds `DATABASE_URL` and `TEST_DATABASE_URL`. The server reads both
 through one config module and stops, naming the variable, if either is missing.
-It also stops, naming both, if they name the same database, because the tests
-empty the test database between tests and `pnpm db:test:reset` drops it.
+It also stops, naming both, if they name the same database, because
+`pnpm db:test:reset` drops the configured test database.
 
 ### The database
 
@@ -164,14 +172,13 @@ runner applies them in filename order and records each one in a
 says so. On each run it checks the stored SHA-256 digest and warns if an
 applied file changed. `pnpm db:reset` drops the development database, creates
 it again empty and reapplies every migration. It leaves the test database alone.
-`pnpm db:test:reset` does the same to the test database and nothing else. Run it
-when you edit a migration that is already applied, to get the edit into the
-database the tests use.
+`pnpm db:test:reset` does the same to the test database and nothing else. Vitest workers create fresh
+databases on the test server and apply the current migrations to them.
 
 Read `packages/server/migrations/README.md` before writing a migration. It
 describes a trap this schema has fallen into twice. A check constraint passes on
 null, so it is vacuous for exactly the rows it exists to refuse. The same file
-says when to run `pnpm db:test:reset`.
+describes how to verify an edit to a migration.
 
 ```sh
 pnpm db:seed

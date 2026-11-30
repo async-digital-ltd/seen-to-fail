@@ -1,0 +1,27 @@
+{
+  "name": "seen-to-fail",
+  "description": "Plants one defect per check with canfail and keeps the ones seen to fail in canfail.json, adds the canfail CI action, and tells the agent when an edit makes a declared plant due a re-run.",
+  "author": {
+    "name": "Async Digital Ltd",
+    "url": "https://github.com/async-digital-ltd"
+  },
+  "homepage": "https://github.com/async-digital-ltd/seen-to-fail/tree/main/plugin",
+  "repository": "https://github.com/async-digital-ltd/seen-to-fail",
+  "license": "MIT",
+  "network": {
+    "hosts": [
+      "raw.githubusercontent.com",
+      "pypi.org",
+      "files.pythonhosted.org",
+      "github.com"
+    ]
+  },
+  "keywords": [
+    "canfail",
+    "testing",
+    "ci",
+    "mutation-testing",
+    "planted-defect",
+    "hooks"
+  ]
+}

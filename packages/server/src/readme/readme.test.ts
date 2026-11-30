@@ -279,7 +279,7 @@ const notInTheTree = new Map([
     "A path in GitHub's REST API, which `gh api` is given.",
   ],
   [
-    'async-digital-ltd/canfail-action@5ffd94d2598c9f9ce91aecf1122b9296a38b56e7',
+    'async-digital-ltd/canfail-action@8ead9b4fdc34df83fa5d468e1fb6d664401d5ffd',
     'An action in another repository, as a `uses:` line names it.',
   ],
 ]);
