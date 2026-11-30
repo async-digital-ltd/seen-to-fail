@@ -84,6 +84,62 @@ A declared check the report does not name is not a refusal. The workflow runs
 `canfail` over the checks the selection found due and records against the whole
 declaration, so a check absent from the report was not selected this time.
 
+## A plant that cannot show whether its check works
+
+A plant earns its check a catch only if the plant itself was sound. Reading
+`canfail.json` refuses a break that cannot show whether its check works, before
+any replay runs, and names the check and the break (#294):
+
+- a `with` that is the same text as its `replace`;
+- a `with` that differs from its `replace` only in whitespace or comments;
+- no `expect`, or an `expect` any failure would match: empty, `.*`, `error` or
+  `fail`, compared after trimming and ignoring case.
+
+Without the first two, a plant that changes nothing stays green, `canfail`
+scores it `blind`, and a sound check reads Broken. Without the third, a run
+that failed for the wrong reason, such as a missing database, reads as a catch.
+The list of patterns is short on purpose: the ledger cannot judge whether a
+pattern is good in general, only refuse the few that say nothing.
+
+Whitespace means all of it, including the indent of a line and a space inside a
+string, so a plant that changes only those is refused even where they matter.
+Comments are recognised by the file's extension and nothing more: `//` and
+`/* */` in TypeScript and JavaScript, `/* */` in CSS, `#` in shell, YAML,
+TOML, Python and GraphQL, `--` and `/* */` in SQL, and `<!-- -->` in HTML,
+Markdown, SVG and XML. A line comment counts only at the start of a line or
+after whitespace, so the `//` in a URL is code. A file of any other type is
+compared for whitespace alone.
+
+A plant that applies, changes what the code does, and that no check sees is
+not refused. `canfail` scores it `blind`, which is recorded as missed, because
+the ledger cannot tell it from a weak check. The published page says so in its
+help text.
+
+## The kind of defect a plant is
+
+Every break in `canfail.json` declares a `kind`, the sort of defect it plants
+(#295), from this fixed list:
+
+- `wrong-answer`: the code runs and gives a plausible answer that is wrong;
+- `missing-case`: an input or a path the code should handle is left unhandled
+  or let through;
+- `crash`: the code stops, or never starts, rather than answering;
+- `security`: the defect exposes something or lets in something it should not;
+- `configuration`: a setting, a workflow, a rule file or a declared record is
+  wrong while the code is right;
+- `dependency`: something the code depends on is pulled in, pinned or resolved
+  wrongly.
+
+Reading `canfail.json` refuses a break with no `kind`, or with a `kind` outside
+the list, before any replay runs, and names the check and the break, as it does
+for the plants above. `canfail` ignores the key.
+
+The kind is declared by the plant's author, not inferred: nothing reads the
+replacement to decide it. It says what sort of defect a check has been seen to
+catch, so that a check seen to catch only crashes is not taken for one that
+catches a wrong answer. It plays no part in a check's status, and it does not
+say whether the plant is a realistic risk, which stays a human judgement.
+
 ## Which checks a change touches
 
 A replay that runs on every commit says nothing and costs money, so each check

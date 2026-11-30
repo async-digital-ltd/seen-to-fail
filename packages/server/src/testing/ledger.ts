@@ -2,6 +2,8 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import type { PlantKind } from '@seen-to-fail/replay';
+
 import type { StatusTotals } from '../database/checks.ts';
 import type { CheckSummary } from '../database/summaries.ts';
 import { ledgerCheckUuid, ledgerFileUuid } from '../ledger/identity.ts';
@@ -72,6 +74,10 @@ export const fixtureCommit = 'ffffffffffffffffffffffffffffffffffffffff';
 export const fixtureReplayCommit = 'abcdefabcdefabcdefabcdefabcdefabcdefabcd';
 export const fixtureReplayRunUrl = 'https://ci.example.com/runs/91';
 
+/** The tool and version that scored the fixture's replay (#101). */
+export const fixtureReplayTool = 'canfail';
+export const fixtureReplayToolVersion = '0.2.1';
+
 export function fixtureContents(): LedgerContents {
   return {
     checks: [
@@ -104,12 +110,15 @@ export function fixtureContents(): LedgerContents {
           runOn: '2026-09-10',
           planted: 'A type error.',
           expected: 'The type check fails.',
+          kind: null,
           outcome: 'caught',
           inconclusiveReason: null,
           note: null,
           source: 'hand',
           sourceCommit: null,
           sourceRunUrl: null,
+          tool: null,
+          toolVersion: null,
         },
       },
     ],
@@ -149,8 +158,11 @@ export function fixtureContentsFromAReplay(): LedgerContents {
         record: {
           ...run.record,
           source: 'replay',
+          trigger: 'schedule',
           sourceCommit: fixtureReplayCommit,
           sourceRunUrl: fixtureReplayRunUrl,
+          tool: fixtureReplayTool,
+          toolVersion: fixtureReplayToolVersion,
         },
       },
       ...rest,
@@ -219,12 +231,17 @@ export function fixtureContentsWithAnUnsettledRun(): LedgerContents {
           runOn: '2026-09-16',
           planted: 'A type error at the declared anchor.',
           expected: 'The type check fails.',
+          // Declared, and settled nothing, so it adds no kind caught.
+          kind: 'wrong-answer',
           outcome: 'inconclusive',
           inconclusiveReason: fixtureUnsettledReason,
           note: null,
           source: 'replay',
+          trigger: 'schedule',
           sourceCommit: fixtureReplayCommit,
           sourceRunUrl: fixtureReplayRunUrl,
+          tool: fixtureReplayTool,
+          toolVersion: fixtureReplayToolVersion,
         },
       },
     ],
@@ -303,11 +320,13 @@ export function fixtureStatusTotals(): StatusTotals {
  *
  * Both are arguments so that a test can hand it a variant, such as the replay
  * or the run that settled nothing above, without a second copy of everything
- * else the build needs.
+ * else the build needs. The kinds caught stand in for what the database read;
+ * none of the fixture's runs that caught declares a kind, so it reads none.
  */
 export function fixtureSnapshot(
   contents: LedgerContents = fixtureContents(),
   summaries: readonly CheckSummary[] = fixtureSummaries(),
+  kindsCaught: ReadonlyMap<string, readonly PlantKind[]> = new Map(),
 ): PublishedLedger {
   return buildSnapshot({
     contents,
@@ -323,5 +342,6 @@ export function fixtureSnapshot(
         '1234567890abcdef1234567890abcdef12345678',
       ],
     ]),
+    kindsCaught,
   });
 }

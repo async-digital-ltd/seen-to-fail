@@ -179,18 +179,46 @@ const EVERY_OPERATOR = [
   { field: 'lastCaught', op: 'after', days: 30 },
   { field: 'runs', op: 'moreThan', count: 5 },
   { field: 'runs', op: 'fewerThan', count: 5 },
+  { field: 'settledRuns', op: 'moreThan', count: 5 },
+  { field: 'settledRuns', op: 'fewerThan', count: 5 },
 ] as const satisfies readonly [Condition, ...Condition[]];
 
-it('round-trips a filter that uses every operator the language has', () => {
-  const filter: Filter = {
-    kind: 'groups',
-    joiner: 'and',
-    groups: [{ joiner: 'or', conditions: EVERY_OPERATOR }],
-  };
-  const link = serializeFilter(filter);
+it('round-trips every operator the language has', () => {
+  for (const condition of EVERY_OPERATOR) {
+    const filter = oneCondition(condition);
+    expect(parsedOrThrow(serializeFilter(filter))).toEqual(filter);
+  }
+});
 
-  expect(parsedOrThrow(link)).toEqual(filter);
-  expect(EVERY_OPERATOR.length).toBeLessThanOrEqual(MAX_CONDITIONS_PER_GROUP);
+function nonEmpty<T>(items: readonly T[]): readonly [T, ...T[]] {
+  const [first, ...rest] = items;
+  if (first === undefined) {
+    throw new Error('Expected at least one item.');
+  }
+  return [first, ...rest];
+}
+
+it('round-trips one link that holds every operator the language has', () => {
+  // More operators than one group takes, so they are spread over as few
+  // groups as the cap allows, and the link still carries all of them at once.
+  const groupCount = Math.ceil(
+    EVERY_OPERATOR.length / MAX_CONDITIONS_PER_GROUP,
+  );
+  const groups = nonEmpty(
+    Array.from({ length: groupCount }, (_, index) => ({
+      joiner: 'or' as const,
+      conditions: nonEmpty(
+        EVERY_OPERATOR.slice(
+          index * MAX_CONDITIONS_PER_GROUP,
+          (index + 1) * MAX_CONDITIONS_PER_GROUP,
+        ),
+      ),
+    })),
+  );
+  const filter: Filter = { kind: 'groups', joiner: 'and', groups };
+
+  expect(groups.length).toBeLessThanOrEqual(MAX_GROUPS);
+  expect(parsedOrThrow(serializeFilter(filter))).toEqual(filter);
 });
 
 it('gives every operator a token of its own, across the whole language', () => {

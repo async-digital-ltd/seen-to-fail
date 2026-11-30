@@ -104,7 +104,7 @@ export async function recordRun(options: RecordOptions): Promise<RecordResult> {
     );
   }
 
-  const parsed = parseLedgerRun(options.input, today);
+  const parsed = parseLedgerRun(options.input, today, 'write');
   if (!parsed.ok) {
     return { ok: false, errors: parsed.errors };
   }

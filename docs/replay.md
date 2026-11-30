@@ -89,35 +89,61 @@ workflow that runs on every pull request: `canfail` edits real source files on
 disk and restores them, which is fine on a runner nobody else is using and is
 not something to put in the path of every contributor's change.
 
-The job does seven things:
+The workflow has two jobs and sixteen steps. Each job starts with four steps
+that check out the repository and install pnpm, Node and the dependencies. The
+eight after them do the work, one item each, in the order the workflow runs
+them. The first runs in the selection job, which has no service. The other
+seven run in the replay job, which owns the database service
+([#142](https://github.com/async-digital-ltd/seen-to-fail/issues/142)):
 
 1. **Works out which checks are due**, with `pnpm replay:select`. It exits 0
    when something is due, 3 when nothing is, and 1 when it refuses, and the
    workflow reads that status rather than looking for an output file, because a
-   missing file cannot tell a refusal from an honest empty answer.
-2. **Creates and migrates the databases**, the same way CI does and against
-   the same kind of service container, because two of the declared checks are
-   the build and the build derives every status in PostgreSQL. Only once
-   something is due; the service itself starts with the job.
-3. **Installs `canfail` 0.2.1 and runs it** over the declaration, writing the
-   report under the runner's temporary directory rather than into the checkout.
-   The two packages its verdicts rest on, `didrun` and `restore-verified`, are
-   installed with it, each pinned by version and hash. All of this, and step 4,
-   is one step: the
+   missing file cannot tell a refusal from an honest empty answer. A refusal
+   fails the selection job and the run. When nothing is due the run ends green
+   with a summary saying so, and the replay job never starts, so neither does
+   the database service, which starts with the replay job before its first
+   step. When something is due, the declaration naming it passes to the replay
+   job as a job output.
+2. **Writes down the declaration the selection chose**, as a file for the
+   replay. It stops the job if the selection said something is due and no
+   declaration arrived.
+3. **Creates the databases**, the same way CI does and against the same kind of
+   service container, because two of the declared checks are the build and the
+   build derives every status in PostgreSQL.
+4. **Applies the migrations** to them, with the same `pnpm db:migrate` CI runs.
+5. **Replays the declared plants**, through the
    [canfail-action](https://github.com/async-digital-ltd/canfail-action)
-   release the workflow pins by SHA, whose `requirements.txt` holds the pins.
-4. **Checks the tree came back.** `canfail` edits real files and puts them back,
+   release the workflow pins by SHA. It installs `canfail` 0.2.1 and runs it
+   over the declaration, writing the report under the runner's temporary
+   directory rather than into the checkout. The two packages its verdicts rest
+   on, `didrun` and `restore-verified`, are installed with it, each pinned by
+   version and hash in the action's `requirements.txt`. The same step then
+   checks the tree came back. `canfail` edits real files and puts them back,
    and a restore that ran is not a restore that worked: a tree that did not come
    back leaves every break after the failed one scored against a tree nobody
-   declared, so the job stops instead of recording them.
-5. **Records what the report means**, with `pnpm ledger:replay`. One run per
+   declared, so the job stops instead of recording them. The check reads
+   `git status` with untracked files included, so it sees tracked and
+   untracked files but not ignored ones: the installed dependencies, a build
+   output or a local environment file could change and it would not see them.
+   Every declared break names a tracked file today, and refusing one that does
+   not is an open gap
+   ([#224](https://github.com/async-digital-ltd/seen-to-fail/issues/224)).
+6. **Records what the report means**, with `pnpm ledger:replay`. One run per
    declared break, each carrying `source: replay`, the commit the plants were
-   applied to, and a link to the run that produced it.
-6. **Validates the whole ledger**, with the same `pnpm ledger:validate` that CI
+   applied to, a link to the run that produced it, and the tool and version
+   that scored it. Those last two are read from pip's description of the
+   canfail installed in the action's environment, asked for just before this
+   step, and never from the pin, so a moved pin shows in the next record
+   ([#101](https://github.com/async-digital-ltd/seen-to-fail/issues/101)).
+7. **Validates the whole ledger**, with the same `pnpm ledger:validate` that CI
    and the hand-recording workflow run, so this job cannot commit a ledger
    either of them would have refused.
-7. **Pushes `replay/<run id>` and says what is waiting**, printing the
-   `gh pr create` command into the run summary. It does not open the pull
+8. **Commits the record, pushes `replay/<run id>` and says what is waiting.**
+   The commit is staged by `scripts/stage-record.sh`, which stages `ledger/`
+   and nothing else, and stops the step with nothing staged if any path
+   outside `ledger/` changed. The step then prints the `gh pr create` command
+   into the run summary. It does not open the pull
    request. The printed title takes its ticket number from `TICKET`, and the
    command will not run until that is set, so the merged commit's subject
    names the issue the replay evidences
@@ -216,13 +242,11 @@ it as `f1348f8` is what put the two records in `ledger/runs/`. Both read
 }
 ```
 
-**What that record cannot tell you is that it was scheduled.** Those ten fields
-are the whole of a replay record, and none of them names what started the job.
-`source` has two values, `hand` and `replay`, so it separates a job from a
-person typing, and a replay somebody dispatched is a job too. The cron firing is
-visible on the run `sourceRunUrl` points at, and nowhere in this repository. So
-the paragraph above is checkable from the repository as far as "a job recorded
-this", and the rest of it needs the link followed.
+This record predates the `trigger` field. The ledger looks up this run in
+`packages/server/src/ledger/historical-replay-triggers.ts`. Its entry was
+verified against the linked Actions run when the table was compiled. New
+records carry the workflow event directly, identifying scheduled and manually
+dispatched runs.
 
 **The same route, walked by hand first.** Run
 [35429662430](https://github.com/async-digital-ltd/seen-to-fail/actions/runs/35429662430)

@@ -215,15 +215,18 @@ function commitLink(ledger: PublishedLedger, commit: string): string {
   return `<a href="${escapeHtml(commitHref(ledger, commit))}"><code>${escapeHtml(shortCommit(commit))}</code></a>`;
 }
 
-/** A link to a commit on GitHub, or a plain statement that there is none. */
-function commitCell(
+/**
+ * Where a record was committed, as a sentence: the commit it was recorded in,
+ * or a plain statement that it has none yet.
+ */
+function recordedSentence(
   words: PageWords,
   ledger: PublishedLedger,
   commit: string | null,
 ): string {
   return commit === null
-    ? `<span class="muted">${words.notCommittedYet}</span>`
-    : commitLink(ledger, commit);
+    ? words.notCommittedYet
+    : words.recordedIn(commitLink(ledger, commit));
 }
 
 /**
@@ -366,7 +369,7 @@ function provenance(
   ledger: PublishedLedger,
   run: PublishedRun,
 ): { method: string; proof: string; detail: string } {
-  const recorded = words.recordedIn(commitCell(words, ledger, run.recordedIn));
+  const recorded = recordedSentence(words, ledger, run.recordedIn);
   if (run.source === 'hand') {
     const proof =
       run.recordedIn === null
@@ -380,10 +383,20 @@ function provenance(
         'commit it ran against or the run that produced it.',
     );
   }
+  // The tool and version that scored it (#101), beside the commit it ran
+  // against. Absent from a replay recorded before tools were recorded, which
+  // says nothing rather than guessing a version nothing recorded.
+  const scored =
+    run.tool === null || run.toolVersion === null
+      ? ''
+      : ` ${words.scoredBy(escapeHtml(`${run.tool} ${run.toolVersion}`))}`;
+  if (run.trigger === null) {
+    throw new Error(`The replay in ${run.sourceFile} has no trigger.`);
+  }
   return {
-    method: words.byReplay,
+    method: words.byReplay[run.trigger],
     proof: `<a class="proof" href="${escapeHtml(run.sourceRunUrl)}">${words.viewProof}</a>`,
-    detail: `${words.ranAgainst(commitLink(ledger, run.sourceCommit))} ${recorded}`,
+    detail: `${words.ranAgainst(commitLink(ledger, run.sourceCommit))}${scored} ${recorded}`,
   };
 }
 
@@ -442,7 +455,7 @@ function observationItem(
     observation.note === null
       ? ''
       : `<p class="note">${words.record(observation.note)}</p>`;
-  return `<li><span class="run-day">${dayOn(words, observation.observedOn)}</span> ${words.seenSwitched(observation.armed)}. <span class="muted">${words.recordedIn(commitCell(words, ledger, observation.recordedIn))}</span>${note}</li>`;
+  return `<li><span class="run-day">${dayOn(words, observation.observedOn)}</span> ${words.seenSwitched(observation.armed)}. <span class="muted">${recordedSentence(words, ledger, observation.recordedIn)}</span>${note}</li>`;
 }
 
 /**
@@ -529,6 +542,25 @@ function checkFact(words: PageWords, check: PublishedCheck): string {
   );
 }
 
+/**
+ * The kinds of planted defect a check has caught, as one more fact beside the
+ * others, listed in the order the export gives them (#295). A check that has
+ * caught no declared kind gets nothing here, not an empty label, so a reader
+ * is never told a check "catches nothing" when it only has no kinds recorded.
+ * What a kind is, and that its plant's author declared it, is said once in
+ * the section on how the page works.
+ */
+function kindsCaught(words: PageWords, check: PublishedCheck): string {
+  if (check.kindsCaught.length === 0) {
+    return '';
+  }
+  const items = check.kindsCaught
+    .map((kind) => `<li>${escapeHtml(words.plantKinds[kind])}</li>`)
+    .join('');
+  return `<div><dt>${words.kindsCaught}</dt><dd><ul class="kinds">${items}</ul></dd></div>
+`;
+}
+
 function checkSection(
   words: Words,
   ledger: PublishedLedger,
@@ -542,7 +574,7 @@ ${unsettledNotice(words, check)}
 <div><dt>${words.protectsAgainst}</dt><dd>${written(words, check.protects)}</dd></div>
 <div><dt>${words.howToTellArmed}</dt><dd>${written(words, check.howToTellArmed)}</dd></div>
 <div><dt>${words.lastSeen}</dt><dd>${lastSeen(words, check)}</dd></div>
-</dl>
+${kindsCaught(words, check)}</dl>
 ${runsList(words, ledger, check)}
 ${observationsList(words, ledger, check)}
 </div>
@@ -723,6 +755,7 @@ details[open] > summary .chevron { transform: rotate(90deg); }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 1rem 2rem; margin: 0; }
 .facts dt, h4 { color: var(--muted); font-size: 0.875rem; }
 .facts dd { margin: 0.125rem 0 0; }
+.kinds { margin: 0; padding-left: 1.25rem; }
 h4 { margin: 0; font-weight: 600; }
 .runs, .observations { list-style: none; margin: 0; padding: 0; }
 .run, .observations li { padding: 0.875rem 0; border-top: 1px solid var(--border); }
@@ -756,6 +789,17 @@ footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--bord
 export const languagePageFilenames = {
   en: 'index.html',
   cy: 'index.cy.html',
+} as const satisfies Record<PageLanguage, string>;
+
+/**
+ * Where the studio mark in the footer sends a reader: the studio's home page in
+ * the page's own language, so a reader of the Welsh page lands on the Welsh
+ * home rather than the English one. Held to every language the page is
+ * published in, so a language added without a home fails to compile.
+ */
+export const studioHomes = {
+  en: 'https://async-digital.com',
+  cy: 'https://async-digital.com/index.cy.html?lang=cy',
 } as const satisfies Record<PageLanguage, string>;
 
 /**
@@ -890,7 +934,7 @@ ${style}
 <body>
 <div class="page">
 <header class="top">
-<span class="name">Seen to Fail</span>
+<span class="name"${words.tag === 'cy' ? ' lang="en"' : ''}>Seen to Fail</span>
 <span class="top-links">${languageSwitch(words)}<a href="${escapeHtml(repository)}">${escapeHtml(ledger.repository)} ↗</a></span>
 </header>
 <section class="hero">
@@ -929,7 +973,7 @@ ${words.howItWorks(ledger.staleAfterDays)}
 <span>${built}</span>
 <a href="${escapeHtml(repository)}">${words.onGitHub(escapeHtml(ledger.repository))}</a>
 </div>
-<a class="studio" href="https://async-digital.com"><span>${words.madeBy}</span>${studioMark}</a>
+<a class="studio" href="${escapeHtml(studioHomes[words.language])}"><span>${words.madeBy}</span>${studioMark}</a>
 </footer>
 </div>
 </body>

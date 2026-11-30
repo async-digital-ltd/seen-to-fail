@@ -8,3 +8,7 @@ coverage/
 
 *.tsbuildinfo
 .DS_Store
+
+# Python writes these beside the plugin's hook if anything imports it.
+__pycache__/
+*.pyc

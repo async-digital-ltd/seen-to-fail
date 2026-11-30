@@ -26,8 +26,8 @@ export type {
   ReplayResult,
 } from './report.ts';
 
-export { parsePlantedChecks } from './plants.ts';
-export type { PlantedCheck, PlantedChecks } from './plants.ts';
+export { PLANT_KINDS, isPlantKind, parsePlantedChecks } from './plants.ts';
+export type { PlantKind, PlantedCheck, PlantedChecks } from './plants.ts';
 
 export {
   checksTouchedBy,
@@ -38,10 +38,19 @@ export {
 } from './dependencies.ts';
 export type { DeclaredCheck, TouchedOptions } from './dependencies.ts';
 
-export { runsFromReport } from './adapt.ts';
+export {
+  MAX_TOOL_VERSION_LENGTH,
+  REPLAY_TOOL,
+  TOOL_VERSION_PATTERN,
+  parseToolMetadata,
+} from './tool.ts';
+export type { ReplayTool } from './tool.ts';
+
+export { replayTriggers, runsFromReport } from './adapt.ts';
 export type {
   AdaptOptions,
   ReplayOutcome,
   ReplayProvenance,
   ReplayRun,
+  ReplayTrigger,
 } from './adapt.ts';

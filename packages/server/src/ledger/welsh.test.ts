@@ -1,4 +1,5 @@
 import { STATUSES } from '@seen-to-fail/filter';
+import { PLANT_KINDS } from '@seen-to-fail/replay';
 import { expect, it } from 'vitest';
 
 import { testRunOutcomes } from '../database/rows.ts';
@@ -9,6 +10,7 @@ import {
   fixtureSnapshot,
   fixtureSummariesWithAnUnsettledRun,
 } from '../testing/ledger.ts';
+import { ledgerCheckUuid } from './identity.ts';
 import { readableDay, renderPage } from './page.ts';
 import { recordWelsh } from './record-welsh.ts';
 import type { PublishedLedger } from './snapshot.ts';
@@ -318,9 +320,11 @@ it('prints every record text the Welsh page shows in Welsh, with nothing tagged 
       expect(welsh).toContain(`${tag}Seen to Fail</span>`);
     }
   }
+  // The product name, twice: in the header and in the sentence that opens the
+  // page. Each match is checked above to be the product name and nothing else.
   expect(
     taggedEnglish.filter(([, element]) => element === 'span'),
-  ).toHaveLength(1);
+  ).toHaveLength(2);
 });
 
 /**
@@ -403,5 +407,74 @@ it('pairs the two pages with hreflang, a canonical each and a link to the other'
   );
   expect(welsh).toContain(
     '<a href="./" hreflang="en-GB" lang="en-GB">English</a>',
+  );
+});
+
+/**
+ * The studio mark in the footer sends a reader to the studio's home in the
+ * page's own language: the Welsh page to the Welsh home, not the English one.
+ */
+it('sends the footer studio link to the studio home in the page’s language', () => {
+  const english = renderPage(fixtureSnapshot(), 'en');
+  const welsh = renderPage(fixtureSnapshot(), 'cy', fixtureRecordWelsh);
+  const englishHome = '<a class="studio" href="https://async-digital.com">';
+  const welshHome =
+    '<a class="studio" href="https://async-digital.com/index.cy.html?lang=cy">';
+
+  expect(english.split(englishHome)).toHaveLength(2);
+  expect(english).not.toContain(welshHome);
+  expect(welsh.split(welshHome)).toHaveLength(2);
+  expect(welsh).not.toContain(englishHome);
+});
+
+/**
+ * The Welsh half of the English page's help text about a plant no check sees
+ * (#294): it is recorded as missed, because the ledger cannot tell it from a
+ * weak check.
+ */
+it('says in its Welsh help text that a plant no check sees is recorded as missed', () => {
+  expect(renderPage(fixtureSnapshot(), 'cy', fixtureRecordWelsh)).toContain(
+    'ond nad yw’r gwiriad yn ei weld, hefyd yn cael ei gofnodi fel Heb ddal: ni all y cyfriflyfr wahaniaethu rhwng hynny a gwiriad gwan.',
+  );
+});
+
+/**
+ * Every kind of planted defect has a Welsh name on the Welsh page (#295), and
+ * none of them is the English one. Rendered with all six kinds caught, so a
+ * kind left in English is on the page to be found.
+ */
+it('names every kind of planted defect a check caught in Welsh', () => {
+  const ledger = fixtureSnapshot(
+    undefined,
+    undefined,
+    new Map([[ledgerCheckUuid('first-check'), PLANT_KINDS]]),
+  );
+  const listed = (page: string): string[] => {
+    const list = /<ul class="kinds">(.*?)<\/ul>/u.exec(page)?.[1] ?? '';
+    return [...list.matchAll(/<li>([^<]*)<\/li>/gu)].map(
+      (match) => match[1] ?? '',
+    );
+  };
+  const english = listed(renderPage(ledger, 'en'));
+  const welsh = listed(renderPage(ledger, 'cy', fixtureRecordWelsh));
+
+  expect(english).toHaveLength(PLANT_KINDS.length);
+  expect(welsh).toStrictEqual([
+    'Ateb anghywir',
+    'Achos heb ei drin',
+    'Methiant y rhaglen',
+    'Diogelwch',
+    'Ffurfweddiad',
+    'Dibyniaeth',
+  ]);
+  const page = renderPage(ledger, 'cy', fixtureRecordWelsh);
+  expect(page).toContain('<dt>Mathau o nam a ddaliwyd</dt>');
+  expect(page).not.toContain('Kinds of defect caught');
+});
+
+/** The Welsh half of the help text on where a kind comes from (#295). */
+it('says in its Welsh help text that a kind is declared by the plant’s author, not inferred', () => {
+  expect(renderPage(fixtureSnapshot(), 'cy', fixtureRecordWelsh)).toContain(
+    '<p>Mae math nam a blannwyd, fel ateb anghywir neu fethiant y rhaglen, yn cael ei ddatgan gan bwy bynnag a ysgrifennodd y nam, ac nid yw’n cael ei gyfrifo gan y cyfriflyfr. Dim ond mathau’r namau a ddaliwyd gan wiriad sy’n cael eu rhestru ar ei gyfer.</p>',
   );
 });

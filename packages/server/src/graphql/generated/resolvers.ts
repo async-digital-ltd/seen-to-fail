@@ -107,6 +107,15 @@ export type Check = {
    * absorb another.
    */
   inconclusiveCount: Scalars['Int']['output'];
+  /** The ledger ID, or null for a check created without one. */
+  key?: Maybe<Scalars['String']['output']>;
+  /**
+   * The kinds of defect a run of this check has caught, each once, in the order
+   * PlantKind lists them. A run that missed or settled nothing adds none, and
+   * neither does a run with no declared kind, so empty means no declared kind has
+   * been seen caught, not that the check catches nothing. Never read by status.
+   */
+  kindsCaught: Array<PlantKind>;
   /**
    * What the latest observation said, or null when there has never been one.
    * Null is "nobody has looked" and false is "somebody looked and it was off",
@@ -135,6 +144,8 @@ export type Check = {
   runs: Array<TestRun>;
   /** The status derived from everything below, as of today. */
   status: Status;
+  /** Which of the two kinds of evidence the status was read from. */
+  statusFrom: StatusEvidence;
 };
 
 /**
@@ -186,8 +197,10 @@ export type FieldError = {
 
 /** One planted defect, and what the check did about it. */
 export type LogTestRunInput = {
-  /** The check the defect was planted for. It has to exist. */
-  checkId: Scalars['ID']['input'];
+  /** The existing check UUID. Supply exactly one of checkId and checkKey. */
+  checkId?: InputMaybe<Scalars['ID']['input']>;
+  /** The existing ledger ID, such as ci-lint. */
+  checkKey?: InputMaybe<Scalars['String']['input']>;
   /** What the check was expected to do about it. Not blank. */
   expected: Scalars['String']['input'];
   /**
@@ -275,6 +288,23 @@ export type Outcome =
   /** The defect was planted and the check said nothing. */
   | 'MISSED';
 
+/**
+ * The kind of defect a plant was declared to be.
+ *
+ * Declared by the plant's author, never inferred from the plant, and never read
+ * by any status rule. A check seen to catch only one kind can still let another
+ * through, and this is how a reader can tell. The values are the fixed list in
+ * packages/replay/src/plants.ts, in its order, spelled in capitals with an
+ * underscore for each hyphen.
+ */
+export type PlantKind =
+  | 'CONFIGURATION'
+  | 'CRASH'
+  | 'DEPENDENCY'
+  | 'MISSING_CASE'
+  | 'SECURITY'
+  | 'WRONG_ANSWER';
+
 export type Query = {
   __typename?: 'Query';
   /**
@@ -288,6 +318,8 @@ export type Query = {
   areas: Array<Scalars['String']['output']>;
   /** One check, or null when nothing is recorded under that id. */
   check?: Maybe<Check>;
+  /** One check by its ledger ID. An unknown key returns null. */
+  checkByKey?: Maybe<Check>;
   /**
    * The checks a filter selects, ordered by name, with how many it hides.
    *
@@ -299,6 +331,15 @@ export type Query = {
    */
   checks: CheckList;
   /**
+   * How many days old a check's latest catch may be and still read Proven.
+   *
+   * The threshold every status in this response was derived with. A catch exactly
+   * this many days old is Proven, and one a day older is Stale. It is here so a
+   * page that explains the rule can say the number the server used, rather than
+   * keep a copy of its own that could fall behind.
+   */
+  staleAfterDays: Scalars['Int']['output'];
+  /**
    * How many checks hold each status.
    *
    * Always the whole workspace, whatever the list is filtered by, so the counts
@@ -309,6 +350,10 @@ export type Query = {
 
 export type QueryCheckArgs = {
   id: Scalars['ID']['input'];
+};
+
+export type QueryCheckByKeyArgs = {
+  key: Scalars['String']['input'];
 };
 
 export type QueryChecksArgs = {
@@ -374,6 +419,21 @@ export type StatusCounts = {
 };
 
 /**
+ * Which of a check's two kinds of evidence its status was read from.
+ *
+ * A status is read from the latest test run or from the latest arming
+ * observation. A check with neither reads Unarmed with nothing behind it. This
+ * names which, so a reader can tell what would move the status next.
+ */
+export type StatusEvidence =
+  /** Nothing yet: no run has settled anything and nobody has looked. */
+  | 'NOTHING'
+  /** The latest observation: somebody looked and found it switched on or off. */
+  | 'OBSERVATION'
+  /** The latest run that settled anything: it caught or it missed. */
+  | 'TEST_RUN';
+
+/**
  * One planted defect, and what the check did about it.
  *
  * A run is the unit of evidence in this product. Everything a check's status
@@ -393,6 +453,11 @@ export type TestRun = {
    * so this is handed over as it arrived and the reader decides.
    */
   inconclusiveReason?: Maybe<Scalars['String']['output']>;
+  /**
+   * The kind of defect the plant was declared to be. Null when nobody declared
+   * one: a run typed in by hand, or one recorded before plants carried a kind.
+   */
+  kind?: Maybe<PlantKind>;
   /** Anything worth telling the next person. Null when nobody wrote one. */
   note?: Maybe<Scalars['String']['output']>;
   /** What it actually did. */
@@ -413,6 +478,16 @@ export type TestRun = {
   sourceCommit?: Maybe<Scalars['String']['output']>;
   /** The run that produced it, as a link. Null for a run typed in. */
   sourceRunUrl?: Maybe<Scalars['String']['output']>;
+  /**
+   * The tool that scored a replay, as its installation names itself. Null for a
+   * run typed in, and for a replay recorded before tools were recorded.
+   */
+  tool?: Maybe<Scalars['String']['output']>;
+  /**
+   * The version of that tool that scored it, read from the installation that ran
+   * rather than from a pin. Null exactly when tool is.
+   */
+  toolVersion?: Maybe<Scalars['String']['output']>;
 };
 
 /** A run that was logged, with the check it was logged against. */
@@ -604,11 +679,13 @@ export type ResolversTypes = {
   LogTestRunInput: LogTestRunInput;
   Mutation: ResolverTypeWrapper<Record<PropertyKey, never>>;
   Outcome: Outcome;
+  PlantKind: PlantKind;
   Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
   RecordArmingObservationInput: RecordArmingObservationInput;
   RunSource: RunSource;
   Status: Status;
   StatusCounts: ResolverTypeWrapper<StatusCounts>;
+  StatusEvidence: StatusEvidence;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
   TestRun: ResolverTypeWrapper<TestRunRow>;
   TestRunLogged: ResolverTypeWrapper<
@@ -713,6 +790,12 @@ export type CheckResolvers<
   howToTellArmed: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   id: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   inconclusiveCount: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  key: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  kindsCaught: Resolver<
+    Array<ResolversTypes['PlantKind']>,
+    ParentType,
+    ContextType
+  >;
   lastArmed: Resolver<
     Maybe<ResolversTypes['Boolean']>,
     ParentType,
@@ -740,6 +823,11 @@ export type CheckResolvers<
   runCount: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   runs: Resolver<Array<ResolversTypes['TestRun']>, ParentType, ContextType>;
   status: Resolver<ResolversTypes['Status'], ParentType, ContextType>;
+  statusFrom: Resolver<
+    ResolversTypes['StatusEvidence'],
+    ParentType,
+    ContextType
+  >;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -825,12 +913,19 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryCheckArgs, 'id'>
   >;
+  checkByKey?: Resolver<
+    Maybe<ResolversTypes['Check']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryCheckByKeyArgs, 'key'>
+  >;
   checks?: Resolver<
     ResolversTypes['CheckList'],
     ParentType,
     ContextType,
     Partial<QueryChecksArgs>
   >;
+  staleAfterDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   statusCounts?: Resolver<
     ResolversTypes['StatusCounts'],
     ParentType,
@@ -863,6 +958,7 @@ export type TestRunResolvers<
     ParentType,
     ContextType
   >;
+  kind: Resolver<Maybe<ResolversTypes['PlantKind']>, ParentType, ContextType>;
   note: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   outcome: Resolver<ResolversTypes['Outcome'], ParentType, ContextType>;
   planted: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -874,6 +970,12 @@ export type TestRunResolvers<
     ContextType
   >;
   sourceRunUrl: Resolver<
+    Maybe<ResolversTypes['String']>,
+    ParentType,
+    ContextType
+  >;
+  tool: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  toolVersion: Resolver<
     Maybe<ResolversTypes['String']>,
     ParentType,
     ContextType

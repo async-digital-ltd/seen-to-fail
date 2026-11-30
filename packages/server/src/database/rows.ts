@@ -1,3 +1,4 @@
+import type { PlantKind } from '@seen-to-fail/replay';
 import type { QueryResult, QueryResultRow } from 'pg';
 
 /**
@@ -318,6 +319,7 @@ export type TestRunSource = (typeof testRunSources)[number];
 /** An automated check: one thing that is supposed to catch something. */
 export interface Check {
   readonly id: string;
+  readonly key: string | null;
   readonly name: string;
   /** Where the check runs, in the team's own words. */
   readonly area: string;
@@ -336,6 +338,13 @@ export interface TestRun {
   readonly runOn: IsoDate;
   readonly planted: string;
   readonly expected: string;
+  /**
+   * The kind of defect the plant was declared to be, or null when nobody
+   * declared one, which is every run typed in by hand and every run recorded
+   * before plants carried a kind (#295). Declared, never inferred, and never
+   * read by any status rule.
+   */
+  readonly kind: PlantKind | null;
   readonly outcome: TestRunOutcome;
   /**
    * Why the run settled nothing, or null when it settled something.
@@ -360,6 +369,13 @@ export interface TestRun {
   readonly sourceCommit: string | null;
   /** The run that produced it, or null for a run typed in. */
   readonly sourceRunUrl: string | null;
+  /**
+   * The tool that scored a replay and its version, as the installation that
+   * ran described itself (#101). Both null on a run typed in by hand and on a
+   * replay recorded before tools were recorded; never one without the other.
+   */
+  readonly tool: string | null;
+  readonly toolVersion: string | null;
   readonly createdAt: Date;
 }
 
@@ -436,6 +452,7 @@ export function isoDate(column: string): string {
 export function checkColumnsFrom(table: string): string {
   return [
     `${table}.id`,
+    `${table}.key`,
     `${table}.name`,
     `${table}.area`,
     `${table}.protects`,
@@ -454,12 +471,15 @@ export const testRunColumns = [
   `${isoDate('run_on')} AS "runOn"`,
   'planted',
   'expected',
+  'plant_kind AS "kind"',
   'outcome',
   'inconclusive_reason AS "inconclusiveReason"',
   'note',
   'source',
   'source_commit AS "sourceCommit"',
   'source_run_url AS "sourceRunUrl"',
+  'tool',
+  'tool_version AS "toolVersion"',
   'created_at AS "createdAt"',
 ].join(', ');
 

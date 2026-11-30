@@ -32,18 +32,21 @@ one that retries after midnight UTC records a second. Two runs that are
 identical in every field, including the day, are one record; a note is what
 separates them when they are genuinely two.
 
-The digest is of the keys written, not only of what they mean. The recorder
-writes all ten keys a run can have, so a run typed in again today that matches
-one of the six-key records from before `source` existed, field for field as the
-validator reads them, lands in a second file and is published as a second run.
+The digest is of the keys written, not only of what they mean. A new replay
+also records its trigger. A hand record keeps the thirteen keys it has carried
+since tool provenance was added (#101), so a run typed in again today that
+matches one of the six-key records from before `source` existed, or one of the
+ten-key or eleven-key records from before those keys existed, field for field
+as the validator reads them, lands in a second file and is published as a
+second run.
 
 Nothing here is edited by the app. Two commands write a run, and everything
 else, every check and every observation, is written by hand in a pull request.
 `pnpm ledger:record` writes one run from the flags it is given, and the
 `Record a run` workflow runs it with `--source hand`, for a run a person watched
-and typed in. Given `--source replay` with a commit and a link it writes a
-replay record too, though nothing here calls it that way. `pnpm ledger:replay`
-writes one run per declared break of each check a replay tool's report names,
+and typed in. The hand recorder refuses `--source replay` because it cannot
+supply a trigger. `pnpm ledger:replay` writes one run per declared break of
+each check a replay tool's report names,
 and the `Replay a plant` workflow runs it. Each replay with records in `runs/`
 wrote one run for each break `canfail.json` declared, when it ran, for the
 checks it replayed. `pnpm ledger:counts` prints how many that was for each
@@ -106,8 +109,11 @@ ignored is a record published without it. A field written in words is trimmed
 of surrounding spaces, and an empty `note`, `inconclusiveReason`,
 `sourceCommit` or `sourceRunUrl` reads as absent.
 
-A run typed in by hand, in the shape `pnpm ledger:record` writes one today:
-every key present, and the empty ones null. The values are made up for the
+A run typed in by hand, in the shape `pnpm ledger:record` wrote one before
+`kind` existed: every key present, and the empty ones null. One written today
+also carries `"kind": null`, as
+[The kind a plant was declared to be](#the-kind-a-plant-was-declared-to-be)
+explains. The values are made up for the
 example. Three hand records in `runs/` have this shape, two typed in on 4
 October 2026 and one on 5 October 2026, and
 `grep -l '"source": "hand"' ledger/runs/*.json` lists them today. The four
@@ -129,6 +135,50 @@ before them were written before `source` existed and carry six keys, as
 }
 ```
 
+## The kind a plant was declared to be
+
+`kind` is the kind of defect a run's plant was declared to be, one of the fixed
+list in `packages/replay/src/plants.ts`: `wrong-answer`, `missing-case`,
+`crash`, `security`, `configuration` or `dependency` (#295). A replay copies
+it from the break's own declaration in `canfail.json`. Nothing here infers it
+from the plant, and nothing in the status rules reads it.
+
+It is optional, and null is the only way to say nobody declared one. Every run
+recorded before breaks carried a kind has none, and so does every run typed in
+by hand, because there is no declaration to copy. None of those is given a
+kind after the fact, and no file in `runs/` was rewritten to add the key: a
+kind guessed now would be published as though somebody had declared it, and
+adding a key would change each file's digest, which is its name. A value
+outside the list is refused by the validator, and again by the database, whose
+`plant_kind` enum holds the same list in the same order.
+
+The build stores the kind on each run and publishes, for each check, the kinds
+its runs that caught were declared to be, each once, in the list's order. A run
+that missed or settled nothing adds none. So a check whose only catches predate
+kinds lists none, which says no declared kind has been seen caught, not that
+the check catches nothing.
+
+## The tool that scored a replay
+
+`tool` and `toolVersion` name the tool that scored a replay's verdict and the
+version of it that did (#101). The recorder reads both from the installation
+that ran, never from a pin: canfail's report names neither and canfail 0.2.1
+has no `--version`, so the replay workflow asks pip to describe the canfail
+package in the environment the action ran it from, and `pnpm ledger:replay`
+reads the name and version out of that description. It refuses a description
+of any other package, because a version copied from one would not be the
+version that scored the run. So when the action's pin moves to a new canfail,
+the next replay records the new version without anything here being edited.
+
+A run typed in by hand carries neither, and is refused if it names either. A
+replay carries both or neither. Neither is every replay recorded before the
+two keys existed: those files were not rewritten to add them, for the reason
+given for `kind` above, and read as null, which says the tool is unknown rather
+than guessing one. A replay recorded now is refused by the recorder if it does
+not carry both. The database holds the same rule as the reader, by the
+constraint `test_runs_tool_belongs_to_a_replay`, and the published page shows
+the tool and version beside each replay that names them.
+
 ## A check's address
 
 A check's `id` is how anything outside this app refers to it. A run or an
@@ -139,6 +189,11 @@ against. The uuid the database keys a check on is derived from the id each time
 the build loads the ledger. It is written into that database and nowhere else:
 no file here holds one, and neither the page nor the export the build writes
 carries one, since both name a check by its id.
+
+After loading the ledger, query `checkByKey(key: "ci-lint")` in GraphQL to
+read that check. To log a run, pass the same value as `checkKey` in the
+`logTestRun` input. The existing `checkId` input takes the database UUID.
+A check created through the form has a null `key`.
 
 The `name` beside it is a label, not an address. Nothing resolves a ledger check
 by its name, so a check can be renamed after runs have been recorded against it
@@ -183,7 +238,7 @@ verdicts, `look` and `wrong-failure`, to `inconclusive`, and copies canfail's
 sentence into the reason.
 
 The record below is made up for the example: the commit and the run link are
-placeholders, and the reason is invented. It has the ten keys the recorder writes into every replay record.
+placeholders, and the reason is invented. It has the ten keys the recorder wrote into every replay record before `kind` existed; one written today also carries the kind its plant declares.
 
 ```json
 {
@@ -252,21 +307,17 @@ exactly as it is on disk:
 }
 ```
 
-Those ten keys are the whole of a replay record, and none of them names what
-started the job. `source` separates a job from a person typing, and a replay
-somebody dispatched is a job too. Two of the replays with records in `runs/`
-show it: run
-[35429662430](https://github.com/async-digital-ltd/seen-to-fail/actions/runs/35429662430)
-was dispatched and run
-[35585966476](https://github.com/async-digital-ltd/seen-to-fail/actions/runs/35585966476)
-was started by the schedule, and the records each of them wrote carry the same
-ten keys. Which was which is on the run each `sourceRunUrl` links to, and
-nowhere in this directory.
+New replays record the GitHub Actions event in `trigger`. A value of `schedule`
+means the schedule started it. A value of `workflow_dispatch` means it was
+explicitly dispatched. Both the JSON export and the published page carry this
+distinction. For earlier records the reader uses a table of events checked
+against the linked Actions runs when the table was compiled. The original
+records keep their filenames.
 
 A record that says nothing about its source is read as one typed in by hand.
 The four runs in `runs/` typed in on 18 September 2026 are of that kind, with
 six keys and no `source`. The two typed in on 4 October 2026 say `hand` and
-carry all ten keys, as every run from a replay does. That is how the runs
+carry the ten keys that replays of the same period used. That is how the runs
 recorded before `source` existed stay valid: their
 filenames are digests of their own contents, so adding a key to them would have
 meant an append-only record rewriting its own past.
