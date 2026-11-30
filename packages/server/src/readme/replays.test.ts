@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 
 import { runsDirectory } from '../ledger/load.ts';
 import { ledgerDirectory } from '../ledger/location.ts';
-import { STALE_AFTER_DAYS } from '../staleness.ts';
 import { countOf, flattened, readDoc } from './readme.ts';
 import {
   markdownTable,
@@ -24,10 +23,10 @@ import type { LedgerRun, ReplayRecord } from './replays.ts';
  *
  * The counts are tested on a made-up record, because they are printed rather
  * than committed (#270). What is held against the real ledger is what a
- * replay cannot move and a person writes: the day `ci-codegen-check` goes
- * Stale, and the shapes of the hand records `ledger/README.md` counts. Each of
- * those changes only when somebody types a run in by hand, which is a pull
- * request a person writes anyway. Nothing here needs a newly declared check
+ * replay cannot move and a person writes: that every check is declared for
+ * replay, and the shapes of the hand records `ledger/README.md` counts. Each of
+ * those changes only in a pull request a person writes anyway: a declaration,
+ * or a run typed in by hand. Nothing here needs a newly declared check
  * to have been replayed, so a declaration can go green before its first
  * replay.
  */
@@ -242,26 +241,17 @@ function onlyMatch(prose: string, sentence: RegExp, where: string): string[] {
 describe('docs/automatic.md, where a person writes it', () => {
   const prose = flattened(readDoc('automatic.md'));
 
-  it('says the day ci-codegen-check reads Stale from, and that nothing replays it', () => {
-    expect(ledger.declared.has('ci-codegen-check')).toBe(false);
-    const [day] = onlyMatch(
+  it('says every check is declared for replay only while canfail.json declares every one', () => {
+    // Since #236 no check is left out, so the page says so in one sentence
+    // and no longer names a day the codegen check goes Stale: a replay moves
+    // that day now, and a replay writes no prose.
+    onlyMatch(
       prose,
-      /Nothing replays it, so it reads Stale from (\d+ \w+ \d{4})/gu,
+      /(Every check in `ledger\/checks\/` is declared for replay by a job)/gu,
       'docs/automatic.md',
     );
-    const latest = ledger.runs
-      .filter((run) => run.checkId === 'ci-codegen-check')
-      .map((run) => run.runOn)
-      .sort()
-      .at(-1);
-    if (latest === undefined) {
-      throw new Error('ci-codegen-check has no run in the ledger.');
-    }
-    // Stale once the catch is more than STALE_AFTER_DAYS old, so on the day
-    // after that many days have passed.
-    const stale = new Date(`${latest}T00:00:00Z`);
-    stale.setUTCDate(stale.getUTCDate() + STALE_AFTER_DAYS + 1);
-    expect(dayOf(day ?? '')).toBe(stale.toISOString().slice(0, 10));
+    expect(ledger.checks.filter((id) => !ledger.declared.has(id))).toEqual([]);
+    expect(prose).not.toMatch(/Nothing replays it/u);
   });
 });
 

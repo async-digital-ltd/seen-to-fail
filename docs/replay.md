@@ -1,11 +1,11 @@
 # A replay, start to finish
 
-Every check in `ledger/checks/` but one is declared for replay by a job:
-`canfail.json` declares a plant for each of them. The one left out,
-`ci-codegen-check`, has no plant for a job to apply, and no replay can produce a
-run for it; why it has none is under
-[How much of this record is automatic](automatic.md), which also says plainly
-what that leaves automatic and what it does not. `pnpm ledger:counts` prints
+Every check in `ledger/checks/` is declared for replay by a job:
+`canfail.json` declares a plant for each of them. The last declared,
+`ci-codegen-check`, was planted by hand until
+[#236](https://github.com/async-digital-ltd/seen-to-fail/issues/236); why is
+under [How much of this record is automatic](automatic.md), which also says
+plainly what is automatic and what is not. `pnpm ledger:counts` prints
 how far replays have reached each check, counted from the ledger as it
 stands.
 
@@ -70,12 +70,12 @@ Weekly rather than on every push, because a replay filed on every merge would
 bury the runs that say something under runs that say the same thing again. Each
 replay runs a check once on a clean tree and once per declared break, so a
 dispatch that replays every declared check runs one check per declared check
-and one per declared break. With `canfail.json` as it stands on 29 October 2026,
-eleven checks and nineteen breaks, that is 30: three each of
+and one per declared break. With `canfail.json` as it stands on 30 November 2026,
+twelve checks and twenty breaks, that is 32: three each of
 `pnpm typecheck`, the build, the build followed by the published-output script,
 `pnpm ledger:validate` and the server start script, four of
 `pnpm lint:workflows`, two each of `pnpm format:check`, `pnpm lint`,
-`pnpm test` and `pnpm build:web`, and three of `pnpm build:web` followed by
+`pnpm test`, `pnpm build:web` and `pnpm codegen:check`, and three of `pnpm build:web` followed by
 `pnpm bundle:check`.
 While the
 repository was private those
@@ -158,8 +158,8 @@ last replayed, or its newest settled run is older than an age floor,
 `REPLAY_AFTER_DAYS` in `packages/server/src/staleness.ts`, which is fourteen
 days, chosen so that the weekly schedule gets two attempts at a refresh before
 the thirty-day rule takes a proof Stale. Either route can select only a check
-that has a plant in `canfail.json`, so today both reach every check declared
-there and not `ci-codegen-check`, which is left out of it. For the
+that has a plant in `canfail.json`, so today both reach every check in
+`ledger/checks/`. For the
 dependency route, the range is worked out per check
 rather than once for the run. The anchor is the
 `sourceCommit` of that check's newest recorded replay, read back out of the

@@ -134,9 +134,9 @@ name: Replay a plant
 # #146, which gave each its record and its plant in one change. The format
 # check, the lint, the tests and the client build were given plants on #228
 # while they still carried an observation and no run. `ci-codegen-check`
-# carries a run typed in by hand (#231) and no plant, so neither route here
-# can refresh it and its proof goes Stale unless a person plants it again or
-# #236 is built. A check that carries an observation and no run reads Unproven
+# carried a run typed in by hand (#231) and no plant until #236, which made
+# `pnpm codegen:check` put back the files it regenerates so the tree comes back
+# after a plant, and declared one. A check that carries an observation and no run reads Unproven
 # and has no proof for a floor to keep alive; a plant for it is written by a
 # person, and nothing here writes one.
 #

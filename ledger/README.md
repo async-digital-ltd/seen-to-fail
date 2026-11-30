@@ -53,9 +53,11 @@ checks it replayed. `pnpm ledger:counts` prints how many that was for each
 replay, counted from `runs/` as it stands; it is not written here, because
 every replay that is merged would move it (#270).
 
-The file declared eleven checks and nineteen breaks between them after #253,
-which gave the bundle check two breaks; it held ten checks and seventeen breaks
-from #228, which gave four more checks one break each, and six checks (#190,
+The file declares twelve checks and twenty breaks between them after #236,
+which gave the check of the generated types one break; it held eleven checks
+and nineteen breaks from #253, which gave the bundle check two breaks; ten
+checks and seventeen breaks from #228, which gave four more checks one break
+each; and six checks (#190,
 #146) and thirteen breaks (#200) before that.
 `jq '[(.checks | length), ([.checks[].breaks | length] | add)]' canfail.json`
 counts the checks and the breaks today. The adapter holds the report to the
