@@ -21,8 +21,20 @@
 # The exit status is the comparison's, kept across the put-back. A generator
 # that fails before comparing (a query naming a field the schema lacks) fails
 # the check too, and its folders are put back the same way.
+#
+# The put-back runs from an EXIT trap, so a run stopped between the codegen and
+# the put-back (a replay timeout, a CI cancel, Ctrl-C) still puts the folders
+# back. Without it an interrupted run left them changed, and the next replay
+# refused to run. A run stopped by SIGINT or SIGTERM exits 130 or 143, as it
+# would have without the trap. The put-back touches only the two generated
+# folders.
+#
+# The script moves to the repository root from its own location first, so a
+# call from a subfolder works.
 
 set -uo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
 generated=(
   packages/server/src/graphql/generated
@@ -30,11 +42,19 @@ generated=(
 )
 
 status=0
+
+put_back() {
+  if ! git checkout -- "${generated[@]}" || ! git clean -fdq -- "${generated[@]}"; then
+    echo "The generated folders could not be put back as git holds them." >&2
+    exit 1
+  fi
+  exit "$status"
+}
+
+trap put_back EXIT
+trap 'status=130; exit' INT
+trap 'status=143; exit' TERM
+
+# No exit follows: the script ends here, and the EXIT trap puts the folders
+# back and exits with the comparison's status.
 pnpm codegen && git diff --exit-code -- "${generated[@]}" || status=$?
-
-if ! git checkout -- "${generated[@]}" || ! git clean -fdq -- "${generated[@]}"; then
-  echo "The generated folders could not be put back as git holds them." >&2
-  exit 1
-fi
-
-exit "$status"
