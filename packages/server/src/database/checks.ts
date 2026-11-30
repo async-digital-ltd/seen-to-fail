@@ -1,6 +1,7 @@
 import { compileFilter, STATUSES } from '@seen-to-fail/filter';
 import type { CompileOptions, Filter, Status } from '@seen-to-fail/filter';
 
+import { ledgerIdSchema } from '../ledger/id.ts';
 import { STALE_AFTER_DAYS } from '../staleness.ts';
 import {
   armingObservationColumns,
@@ -173,26 +174,34 @@ export async function listChecks(
 }
 
 /**
- * One check with its status, or null when nothing is recorded under that id.
+ * One check with its status, or null when nothing is recorded under that
+ * address.
  *
- * Null rather than an error, for both a well formed id nobody has used and a
- * string that is not an id at all. The two are the same answer to the reader
- * standing in front of a page that is not there.
+ * A string is the database uuid. `{ key }` is the check's ledger id, such as
+ * ci-lint, which only checks loaded from the ledger have.
+ *
+ * Null rather than an error, for both a well formed address nobody has used
+ * and a string that is not an address at all. The two are the same answer to
+ * the reader standing in front of a page that is not there.
  */
 export async function findCheck(
   database: Queryable,
-  id: string,
+  address: string | { readonly key: string },
   asOf: IsoDate,
   staleAfterDays: number = STALE_AFTER_DAYS,
 ): Promise<CheckRecord | null> {
-  if (!uuidPattern.test(id)) {
+  const byId = typeof address === 'string';
+  const value = byId ? address : address.key;
+  if (
+    byId ? !uuidPattern.test(value) : !ledgerIdSchema.safeParse(value).success
+  ) {
     return null;
   }
 
   const rows = await selectRows<CheckRecord>(
     database,
-    `SELECT ${checkRecordColumns} ${checksWithSummaries('$1', '$2')} WHERE ${checkName}.id = $3`,
-    [asOf, staleAfterDays, id],
+    `SELECT ${checkRecordColumns} ${checksWithSummaries('$1', '$2')} WHERE ${checkName}.${byId ? 'id' : 'key'} = $3`,
+    [asOf, staleAfterDays, value],
   );
   return rows[0] ?? null;
 }

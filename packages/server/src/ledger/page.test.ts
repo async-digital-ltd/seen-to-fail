@@ -458,7 +458,7 @@ it('says where every run came from', () => {
     fixtureSnapshot(fixtureContentsFromAReplay()),
     'en',
   );
-  expect(replayed).toContain('By replay');
+  expect(replayed).toContain('By replay (scheduled)');
   expect(replayed).not.toContain('By hand');
 });
 
@@ -1022,4 +1022,39 @@ it('says in its help text that a kind is declared by the plant’s author, not i
   expect(renderPage(fixtureSnapshot(), 'en')).toContain(
     '<p>The kind of a planted defect, such as a wrong answer or a crash, is declared by whoever wrote the plant and is not worked out by the ledger. A check lists only the kinds of the defects it caught.</p>',
   );
+});
+
+it('shows the manual trigger in both languages', () => {
+  const records = fixtureContentsFromAReplay();
+  const ledger = fixtureSnapshot({
+    ...records,
+    runs: records.runs.map((entry) => ({
+      ...entry,
+      record: { ...entry.record, trigger: 'workflow_dispatch' },
+    })),
+  });
+  expect(renderPage(ledger, 'en')).toContain('By replay (run on request)');
+  expect(renderPage(ledger, 'cy', fixtureRecordWelsh)).toContain(
+    'wedi’i redeg ar gais',
+  );
+});
+
+it('tags the English name in the Welsh header, and only there', () => {
+  const ledger = fixtureSnapshot();
+  expect(renderPage(ledger, 'cy', fixtureRecordWelsh)).toContain(
+    '<span class="name" lang="en">Seen to Fail</span>',
+  );
+  expect(renderPage(ledger, 'en')).toContain(
+    '<span class="name">Seen to Fail</span>',
+  );
+});
+
+it('says a record with no commit is not committed yet, as a sentence of its own', () => {
+  const ledger = fixtureSnapshot(fixtureContentsFromAReplay());
+  const english = renderPage(ledger, 'en');
+  const welsh = renderPage(ledger, 'cy', fixtureRecordWelsh);
+  expect(english).toContain('Not committed yet.');
+  expect(english).not.toContain('Recorded in <span');
+  expect(welsh).toContain('Heb ei ymrwymo eto.');
+  expect(welsh).not.toContain('Cofnodwyd yn <span');
 });

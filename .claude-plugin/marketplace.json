@@ -1,0 +1,15 @@
+{
+  "name": "seen-to-fail",
+  "owner": {
+    "name": "Async Digital Ltd",
+    "url": "https://github.com/async-digital-ltd"
+  },
+  "description": "The seen-to-fail plugin for Claude Code: write and keep a canfail.json, the record of which checks have been seen to catch a planted defect.",
+  "plugins": [
+    {
+      "name": "seen-to-fail",
+      "source": "./plugin",
+      "description": "Plants one defect per check with canfail and keeps the ones seen to fail in canfail.json, adds the canfail CI action, and tells the agent when an edit makes a declared plant due a re-run."
+    }
+  ]
+}

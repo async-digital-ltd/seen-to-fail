@@ -147,6 +147,17 @@ jobs:
       - name: Test
         run: pnpm test
 
+      # The Claude Code plugin in plugin/ ships one hook, and it is Python
+      # because the repositories it runs in use canfail, which is. These are
+      # that hook's own tests: each one starts it the way hooks.json registers
+      # it, hands it a payload on stdin and reads what comes back. Two of them
+      # read this repository's canfail.json, so a plant that moves to another
+      # file fails here until the test follows it. It needs nothing installed:
+      # the runner's python3 and the standard library are the whole of it
+      # (#249).
+      - name: Test the plugin's hook
+        run: pnpm test:plugin
+
       # The tests answer requests through the handler and never run the entry
       # point, so without this step nothing in the build would notice the
       # server failing to load. It starts `pnpm dev:server` against the
