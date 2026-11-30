@@ -78,7 +78,7 @@ jobs:
       # and it needs pnpm on the PATH to find where that store lives. The
       # version comes from the packageManager field in package.json.
       - name: Install pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Install Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -146,6 +146,17 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      # The Claude Code plugin in plugin/ ships one hook, and it is Python
+      # because the repositories it runs in use canfail, which is. These are
+      # that hook's own tests: each one starts it the way hooks.json registers
+      # it, hands it a payload on stdin and reads what comes back. Two of them
+      # read this repository's canfail.json, so a plant that moves to another
+      # file fails here until the test follows it. It needs nothing installed:
+      # the runner's python3 and the standard library are the whole of it
+      # (#249).
+      - name: Test the plugin's hook
+        run: pnpm test:plugin
 
       # The tests answer requests through the handler and never run the entry
       # point, so without this step nothing in the build would notice the

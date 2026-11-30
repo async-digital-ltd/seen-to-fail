@@ -1,7 +1,8 @@
 import { repeated } from './plants.ts';
-import type { PlantedChecks } from './plants.ts';
+import type { PlantKind, PlantedChecks } from './plants.ts';
 import { canfailVerdicts } from './report.ts';
 import type { CanfailReport, CanfailVerdict, ReplayResult } from './report.ts';
+import type { ReplayTool } from './tool.ts';
 
 /**
  * Turning what a replay tool said into runs this ledger can record.
@@ -22,6 +23,10 @@ import type { CanfailReport, CanfailVerdict, ReplayResult } from './report.ts';
  * error rather than a record the recorder refuses at run time.
  */
 export type ReplayOutcome = 'caught' | 'missed' | 'inconclusive';
+
+/** The workflow events that can start a replay. */
+export const replayTriggers = ['schedule', 'workflow_dispatch'] as const;
+export type ReplayTrigger = (typeof replayTriggers)[number];
 
 /**
  * What the ledger records for each verdict, pinned on #66 and on nothing else.
@@ -73,12 +78,27 @@ export interface ReplayRun {
   readonly runOn: string;
   readonly planted: string;
   readonly expected: string;
+  /**
+   * The kind the declaration gives the break (#295), copied from
+   * `canfail.json` and never inferred from the plant. Null only for a break the
+   * declaration does not declare, and a report naming one of those is refused
+   * as a whole, so no run carrying null leaves this adapter.
+   */
+  readonly kind: PlantKind | null;
   readonly outcome: ReplayOutcome;
   readonly inconclusiveReason: string | null;
   readonly note: null;
   readonly source: 'replay';
   readonly sourceCommit: string;
   readonly sourceRunUrl: string;
+  readonly trigger: ReplayTrigger;
+  /**
+   * The tool that scored it and that tool's version (#101), copied from the
+   * installation's own metadata by the caller and never from a pin. The same
+   * pair on every run of one report, because one installation scored them all.
+   */
+  readonly tool: string;
+  readonly toolVersion: string;
 }
 
 /** What the job knew and the report did not. */
@@ -89,6 +109,9 @@ export interface ReplayProvenance {
   readonly sourceCommit: string;
   /** A link to the run that produced the report. */
   readonly sourceRunUrl: string;
+  readonly trigger: ReplayTrigger;
+  /** The tool that scored the report, as its installation describes itself. */
+  readonly tool: ReplayTool;
 }
 
 export interface AdaptOptions {
@@ -159,6 +182,7 @@ export function runsFromReport(
       runOn: provenance.runOn,
       planted: outcome.break_name,
       expected: planted.expected,
+      kind: planted.kinds.get(outcome.break_name) ?? null,
       outcome: mapped.outcome,
       inconclusiveReason: mapped.reason === 'detail' ? outcome.detail : null,
       // Left empty on purpose. A note is what a person writes when there is
@@ -168,6 +192,9 @@ export function runsFromReport(
       source: 'replay',
       sourceCommit: provenance.sourceCommit,
       sourceRunUrl: provenance.sourceRunUrl,
+      trigger: provenance.trigger,
+      tool: provenance.tool.name,
+      toolVersion: provenance.tool.version,
     });
   }
 

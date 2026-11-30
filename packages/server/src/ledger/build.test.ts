@@ -162,6 +162,10 @@ it('publishes a check with the status the record gives it', async () => {
     'Proven',
   ]);
   expect(ledger.statusCounts.Proven).toBe(1);
+  const stored = await database
+    .client()
+    .query('SELECT key FROM checks WHERE id = $1', [ledgerCheckUuid(check.id)]);
+  expect(stored.rows).toEqual([{ key: check.id }]);
 });
 
 /**
@@ -563,8 +567,11 @@ it('publishes a run that settled nothing without moving the status', async () =>
       inconclusiveReason:
         'The anchor matches 0 times in the file and has to match once.',
       source: 'replay',
+      trigger: 'schedule',
       sourceCommit: 'abcdefabcdefabcdefabcdefabcdefabcdefabcd',
       sourceRunUrl: 'https://ci.example.com/runs/91',
+      tool: 'canfail',
+      toolVersion: '0.2.1',
     },
   });
   if (!caught.ok || !toldNothing.ok) {
@@ -947,4 +954,161 @@ it('refuses Welsh whose code is not printed in the English, and writes nothing',
     'the Welsh marks `mian` as code once, and the English prints it as a word of its own 0 times',
   );
   expect(await readdir(outputDirectory)).toEqual([]);
+});
+
+/**
+ * The kinds of defect a check has been seen to catch (#295), stored per run,
+ * read back out of the database, and written into the export. Two caught kinds
+ * are listed in the order of PLANT_KINDS whatever order the files are in, a
+ * kind on a miss is not one, and a check with no catch lists none.
+ */
+it('publishes the kinds each check has been seen to catch, and none for a check with no catch', async () => {
+  const replay = {
+    source: 'replay',
+    tool: 'canfail',
+    toolVersion: '0.2.1',
+    trigger: 'schedule',
+    sourceCommit: '1234567890abcdef1234567890abcdef12345678',
+    sourceRunUrl: 'https://ci.example.com/runs/91',
+  };
+  const directory = await writeTemporaryLedger({
+    'checks/ci-lint.json': check,
+    'checks/ci-test.json': { ...check, id: 'ci-test', name: 'Tests' },
+    [runFile(oneDay, 'aaaaaaaaaaaa')]: {
+      checkId: 'ci-lint',
+      runOn: oneDay,
+      planted: 'A security plant.',
+      expected: 'The lint step fails.',
+      kind: 'security',
+      outcome: 'caught',
+      ...replay,
+    },
+    [runFile(oneDay, 'bbbbbbbbbbbb')]: {
+      checkId: 'ci-lint',
+      runOn: oneDay,
+      planted: 'A wrong answer.',
+      expected: 'The lint step fails.',
+      kind: 'wrong-answer',
+      outcome: 'caught',
+      ...replay,
+    },
+    [runFile(oneDay, 'cccccccccccc')]: {
+      checkId: 'ci-lint',
+      runOn: oneDay,
+      planted: 'A crash.',
+      expected: 'The lint step fails.',
+      kind: 'crash',
+      outcome: 'missed',
+      ...replay,
+    },
+    'runs/2026-09-18-ci-test-dddddddddddd.json': {
+      checkId: 'ci-test',
+      runOn: oneDay,
+      planted: 'A typed-in plant.',
+      expected: 'The tests fail.',
+      outcome: 'caught',
+    },
+  });
+
+  const { outputDirectory, ledger } = await build(directory);
+  const written = JSON.parse(
+    await readFile(join(outputDirectory, exportFilename), 'utf8'),
+  ) as PublishedLedger;
+
+  const byId = new Map(written.checks.map((one) => [one.id, one]));
+  expect(byId.get('ci-lint')?.kindsCaught).toEqual([
+    'wrong-answer',
+    'security',
+  ]);
+  expect(byId.get('ci-test')?.kindsCaught).toEqual([]);
+  expect(byId.get('ci-test')?.runs.map((run) => run.kind)).toEqual([null]);
+  expect(written).toEqual(ledger);
+});
+
+/**
+ * The tool and version that scored a replay (#101), stored in the row and
+ * written into the export beside the run. A replay recorded before tools were,
+ * and a run typed in by hand, carry neither, and the file of the first is read
+ * exactly as it was written, with no tool key in it.
+ */
+it('stores and publishes the tool that scored a replay, and none for an older replay or a hand run', async () => {
+  const replay = {
+    source: 'replay',
+    tool: 'canfail',
+    toolVersion: '0.2.1',
+    trigger: 'schedule',
+    sourceCommit: '1234567890abcdef1234567890abcdef12345678',
+    sourceRunUrl: 'https://ci.example.com/runs/91',
+  };
+  const directory = await writeTemporaryLedger({
+    'checks/ci-lint.json': check,
+    [runFile(oneDay, 'aaaaaaaaaaaa')]: {
+      checkId: 'ci-lint',
+      runOn: oneDay,
+      planted: 'A replay scored by a named tool.',
+      expected: 'The lint step fails.',
+      outcome: 'caught',
+      ...replay,
+      tool: 'canfail',
+      toolVersion: '0.2.1',
+    },
+    [runFile(oneDay, 'bbbbbbbbbbbb')]: {
+      checkId: 'ci-lint',
+      runOn: oneDay,
+      planted: 'A replay from before tools were recorded.',
+      expected: 'The lint step fails.',
+      outcome: 'caught',
+      source: 'replay',
+      sourceCommit: replay.sourceCommit,
+      sourceRunUrl:
+        'https://github.com/async-digital-ltd/seen-to-fail/actions/runs/35585966476',
+    },
+    [runFile(oneDay, 'cccccccccccc')]: {
+      checkId: 'ci-lint',
+      runOn: oneDay,
+      planted: 'A typed-in plant.',
+      expected: 'The lint step fails.',
+      outcome: 'caught',
+    },
+  });
+
+  const { outputDirectory } = await build(directory);
+  const written = JSON.parse(
+    await readFile(join(outputDirectory, exportFilename), 'utf8'),
+  ) as PublishedLedger;
+
+  const tools = new Map(
+    written.checks[0]?.runs.map((run) => [
+      run.planted,
+      [run.tool, run.toolVersion],
+    ]),
+  );
+  expect(tools.get('A replay scored by a named tool.')).toEqual([
+    'canfail',
+    '0.2.1',
+  ]);
+  expect(tools.get('A replay from before tools were recorded.')).toEqual([
+    null,
+    null,
+  ]);
+  expect(tools.get('A typed-in plant.')).toEqual([null, null]);
+
+  const stored = await database.client().query<{
+    planted: string;
+    tool: string | null;
+    tool_version: string | null;
+  }>('SELECT planted, tool, tool_version FROM test_runs ORDER BY planted');
+  expect(stored.rows).toEqual([
+    {
+      planted: 'A replay from before tools were recorded.',
+      tool: null,
+      tool_version: null,
+    },
+    {
+      planted: 'A replay scored by a named tool.',
+      tool: 'canfail',
+      tool_version: '0.2.1',
+    },
+    { planted: 'A typed-in plant.', tool: null, tool_version: null },
+  ]);
 });

@@ -19,6 +19,7 @@ import {
 import type { RequestContext } from './context.ts';
 import { dateScalar } from './date.ts';
 import {
+  kindName,
   outcomeFromName,
   outcomeName,
   sourceFromName,
@@ -26,6 +27,7 @@ import {
   statusName,
 } from './enums.ts';
 import { filterFromArgument, filterInputScalar } from './filter-input.ts';
+import { statusEvidence } from './status-evidence.ts';
 import type {
   ArmingObservationRecordedResolvers,
   ArmingObservationResolvers,
@@ -92,7 +94,19 @@ const Query: Required<QueryResolvers> = {
   check: (_parent, args, context) =>
     findCheck(context.database, args.id, context.asOf, context.staleAfterDays),
 
+  checkByKey: (_parent, args, context) =>
+    findCheck(
+      context.database,
+      { key: args.key },
+      context.asOf,
+      context.staleAfterDays,
+    ),
+
   areas: (_parent, _args, context) => listAreas(context.database),
+
+  // The same value every status in the response was derived with, so the
+  // number a page explains the rule with cannot differ from the rule it ran.
+  staleAfterDays: (_parent, _args, context) => context.staleAfterDays,
 
   statusCounts: async (_parent, _args, context) => {
     const totals = await countChecksByStatus(
@@ -272,11 +286,13 @@ const CheckList: CheckListResolvers = {
 
 const Check: CheckResolvers = {
   id: (check) => check.id,
+  key: (check) => check.key,
   name: (check) => check.name,
   area: (check) => check.area,
   protects: (check) => check.protects,
   howToTellArmed: (check) => check.howToTellArmed,
   status: (check) => statusName(check.status),
+  statusFrom: (check) => statusEvidence(check.status, check.lastArmed),
   lastCaughtOn: (check) => check.lastCaughtOn,
   lastRunOn: (check) => check.lastRunOn,
   lastSettledOn: (check) => check.lastSettledOn,
@@ -293,6 +309,8 @@ const Check: CheckResolvers = {
   runs: (check, _args, context) => context.runs.load(check.id),
   armingObservations: (check, _args, context) =>
     context.armingObservations.load(check.id),
+  kindsCaught: async (check, _args, context) =>
+    (await context.kindsCaught.load(check.id)).map((kind) => kindName(kind)),
 };
 
 const TestRun: TestRunResolvers = {
@@ -300,12 +318,15 @@ const TestRun: TestRunResolvers = {
   runOn: (run) => run.runOn,
   planted: (run) => run.planted,
   expected: (run) => run.expected,
+  kind: (run) => (run.kind === null ? null : kindName(run.kind)),
   outcome: (run) => outcomeName(run.outcome),
   inconclusiveReason: (run) => run.inconclusiveReason,
   note: (run) => run.note,
   source: (run) => sourceName(run.source),
   sourceCommit: (run) => run.sourceCommit,
   sourceRunUrl: (run) => run.sourceRunUrl,
+  tool: (run) => run.tool,
+  toolVersion: (run) => run.toolVersion,
 };
 
 const ArmingObservation: ArmingObservationResolvers = {

@@ -28,10 +28,14 @@ import type { CanfailReport } from './report.ts';
 const canfailDash = String.fromCodePoint(0x2014);
 
 const provenance: ReplayProvenance = {
+  trigger: 'workflow_dispatch',
   runOn: '2026-09-19',
   sourceCommit: '31a56ad94b3dad9a5cb7ae285d734df2a8bd45eb',
   sourceRunUrl:
     'https://github.com/async-digital-ltd/seen-to-fail/actions/runs/1',
+  // Deliberately not the version the workflow pins today, so an adapter that
+  // wrote the pin instead of what it was handed fails here (#101).
+  tool: { name: 'canfail', version: '9.8.7' },
 };
 
 /** A declaration of the one check, carrying breaks with these names. */
@@ -45,9 +49,11 @@ function checks(breakNames: readonly string[]): PlantedChecks {
         run: 'pnpm typecheck',
         breaks: breakNames.map((name) => ({
           name,
+          kind: 'wrong-answer',
           file: 'a.ts',
           replace: 'a',
           with: 'b',
+          expect: 'error TS[0-9]+',
         })),
       },
     ],
@@ -210,6 +216,16 @@ describe('what every run carries', () => {
     }
   });
 
+  it('records on every run the tool and version it was handed, and no other (#101)', () => {
+    const result = adapt([{ verdict: 'catches' }, { verdict: 'blind' }]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    for (const run of result.value) {
+      expect(run.tool).toBe('canfail');
+      expect(run.toolVersion).toBe('9.8.7');
+    }
+  });
+
   it('records the break name as what was planted, and the declared expectation', () => {
     const result = adapt([
       { verdict: 'catches', break_name: 'STATUSES loses its as const.' },
@@ -344,13 +360,23 @@ describe('a report held to the breaks the declaration holds', () => {
           name: 'Type check',
           checkId: 'ci-type-check',
           expected: 'The type check fails.',
-          breaks: declared.map((name) => ({ name })),
+          breaks: declared.map((name) => ({
+            name,
+            kind: 'wrong-answer',
+            expect: 'error TS[0-9]+',
+          })),
         },
         {
           name: 'Lint',
           checkId: 'ci-lint',
           expected: 'The lint fails.',
-          breaks: [{ name: 'An unused import.' }],
+          breaks: [
+            {
+              name: 'An unused import.',
+              kind: 'configuration',
+              expect: 'no-unused-vars',
+            },
+          ],
         },
       ],
     });
@@ -366,4 +392,42 @@ describe('a report held to the breaks the declaration holds', () => {
     if (!result.ok) return;
     expect(result.value).toHaveLength(2);
   });
+});
+
+/**
+ * Each run carries the kind its own break declares (#295), read by the break's
+ * name rather than by position, so two breaks of different kinds in one check
+ * cannot trade kinds on the way through.
+ */
+it('copies each break its own declared kind', () => {
+  const parsed = parsePlantedChecks({
+    checks: [
+      {
+        name: 'Type check',
+        checkId: 'ci-type-check',
+        expected: 'The type check fails.',
+        breaks: [
+          { name: 'First.', kind: 'crash', expect: 'error TS[0-9]+' },
+          { name: 'Second.', kind: 'security', expect: 'error TS[0-9]+' },
+        ],
+      },
+    ],
+  });
+  if (!parsed.ok) {
+    throw new Error(parsed.problems.join('\n'));
+  }
+  const result = runsFromReport({
+    report: report([
+      { break_name: 'Second.', verdict: 'catches' },
+      { break_name: 'First.', verdict: 'blind' },
+    ]),
+    checks: parsed.value,
+    provenance,
+  });
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+  expect(result.value.map((run) => [run.planted, run.kind])).toEqual([
+    ['Second.', 'security'],
+    ['First.', 'crash'],
+  ]);
 });

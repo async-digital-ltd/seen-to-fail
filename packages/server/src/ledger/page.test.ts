@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { STATUSES } from '@seen-to-fail/filter';
+import type { PlantKind } from '@seen-to-fail/replay';
 import { expect, it } from 'vitest';
 
 import {
@@ -12,6 +13,8 @@ import {
   fixtureRecordWelsh,
   fixtureReplayCommit,
   fixtureReplayRunUrl,
+  fixtureReplayTool,
+  fixtureReplayToolVersion,
   fixtureSnapshot,
   fixtureSummaries,
   fixtureSummariesWithAnUnsettledRun,
@@ -26,9 +29,10 @@ import {
   renderNotFoundPage,
   renderPage,
 } from './page.ts';
+import { ledgerCheckUuid } from './identity.ts';
 import { repositoryRoot } from './location.ts';
 import { buildSnapshot } from './snapshot.ts';
-import type { PublishedCheck } from './snapshot.ts';
+import type { PublishedCheck, PublishedLedger } from './snapshot.ts';
 
 /**
  * The published page.
@@ -454,7 +458,7 @@ it('says where every run came from', () => {
     fixtureSnapshot(fixtureContentsFromAReplay()),
     'en',
   );
-  expect(replayed).toContain('By replay');
+  expect(replayed).toContain('By replay (scheduled)');
   expect(replayed).not.toContain('By hand');
 });
 
@@ -470,6 +474,36 @@ it('names the commit a replay ran against apart from the one that recorded it', 
   expect(page).toContain('/commit/1234567890abcdef1234567890abcdef12345678');
   expect(page).toContain('Ran against');
   expect(page).toContain('Recorded in');
+});
+
+/**
+ * The tool and version that scored a replay sit beside the run (#101), in both
+ * languages, read from the record. A replay recorded before tools were names
+ * none, and the page guesses none for it.
+ */
+it('names the tool and version that scored a replay, and none for one recorded before tools were', () => {
+  const ledger = fixtureSnapshot(fixtureContentsFromAReplay());
+  expect(renderPage(ledger, 'en')).toContain(
+    `Scored by ${fixtureReplayTool} ${fixtureReplayToolVersion}.`,
+  );
+  expect(renderPage(ledger, 'cy', fixtureRecordWelsh)).toContain(
+    `Sgoriwyd gan ${fixtureReplayTool} ${fixtureReplayToolVersion}.`,
+  );
+
+  const before = {
+    ...ledger,
+    checks: ledger.checks.map((check) => ({
+      ...check,
+      runs: check.runs.map((run) => ({
+        ...run,
+        tool: null,
+        toolVersion: null,
+      })),
+    })),
+  };
+  const page = renderPage(before, 'en');
+  expect(page).toContain('By replay');
+  expect(page).not.toContain('Scored by');
 });
 
 /**
@@ -780,6 +814,7 @@ it('escapes what a record holds rather than letting it close a tag', () => {
       builtOn: '2026-09-18',
       staleAfterDays: 30,
       recordingCommits: new Map(),
+      kindsCaught: new Map(),
     }),
     'en',
   );
@@ -928,4 +963,98 @@ it('keeps the not-found page out of search, with no script', () => {
   expect(page).toContain('<meta name="robots" content="noindex">');
   expect(page).toContain('<html lang="en-GB">');
   expect(page).not.toMatch(/<script/i);
+});
+
+/**
+ * A plant that applies and changes behaviour no check sees stays a miss: the
+ * ledger cannot tell it from a weak check, so the help text says so (#294).
+ * The Welsh page says the same, held in the Welsh tests.
+ */
+it('says in its help text that a plant no check sees is recorded as missed', () => {
+  expect(renderPage(fixtureSnapshot(), 'en')).toContain(
+    'but that the check does not see, is recorded as Missed too: the ledger cannot tell that from a weak check.',
+  );
+});
+
+/** The fixture with the first check seen to catch these kinds, through the snapshot. */
+function caughtKinds(kinds: readonly PlantKind[]): PublishedLedger {
+  return fixtureSnapshot(
+    fixtureContents(),
+    fixtureSummaries(),
+    new Map([[ledgerCheckUuid('first-check'), kinds]]),
+  );
+}
+
+/** The kinds a check's facts list on a page, in the order the page lists them. */
+function kindsListed(page: string, checkId: string): string[] {
+  const start = page.indexOf(`<details class="check" id="${checkId}">`);
+  const section = page.slice(start, page.indexOf('</details>', start));
+  const list = /<ul class="kinds">(.*?)<\/ul>/u.exec(section)?.[1] ?? '';
+  return [...list.matchAll(/<li>([^<]*)<\/li>/gu)].map(
+    (match) => match[1] ?? '',
+  );
+}
+
+/**
+ * A check's facts list each kind of planted defect it has caught (#295), and a
+ * check that has caught no declared kind shows no label and no list at all.
+ */
+it('lists every kind a check caught, and nothing for a check that caught none', () => {
+  const page = renderPage(caughtKinds(['wrong-answer', 'crash']), 'en');
+
+  expect(kindsListed(page, 'first-check')).toStrictEqual([
+    'Wrong answer',
+    'Crash',
+  ]);
+  expect(page.split('<dt>Kinds of defect caught</dt>')).toHaveLength(2);
+
+  const none = renderPage(fixtureSnapshot(), 'en');
+  expect(none).not.toContain('Kinds of defect caught');
+  expect(none).not.toContain('<ul class="kinds">');
+});
+
+/**
+ * The help text says where a kind comes from: its plant's author declared it,
+ * and the ledger did not work it out (#295). The Welsh page says the same,
+ * held in the Welsh tests.
+ */
+it('says in its help text that a kind is declared by the plant’s author, not inferred', () => {
+  expect(renderPage(fixtureSnapshot(), 'en')).toContain(
+    '<p>The kind of a planted defect, such as a wrong answer or a crash, is declared by whoever wrote the plant and is not worked out by the ledger. A check lists only the kinds of the defects it caught.</p>',
+  );
+});
+
+it('shows the manual trigger in both languages', () => {
+  const records = fixtureContentsFromAReplay();
+  const ledger = fixtureSnapshot({
+    ...records,
+    runs: records.runs.map((entry) => ({
+      ...entry,
+      record: { ...entry.record, trigger: 'workflow_dispatch' },
+    })),
+  });
+  expect(renderPage(ledger, 'en')).toContain('By replay (run on request)');
+  expect(renderPage(ledger, 'cy', fixtureRecordWelsh)).toContain(
+    'wedi’i redeg ar gais',
+  );
+});
+
+it('tags the English name in the Welsh header, and only there', () => {
+  const ledger = fixtureSnapshot();
+  expect(renderPage(ledger, 'cy', fixtureRecordWelsh)).toContain(
+    '<span class="name" lang="en">Seen to Fail</span>',
+  );
+  expect(renderPage(ledger, 'en')).toContain(
+    '<span class="name">Seen to Fail</span>',
+  );
+});
+
+it('says a record with no commit is not committed yet, as a sentence of its own', () => {
+  const ledger = fixtureSnapshot(fixtureContentsFromAReplay());
+  const english = renderPage(ledger, 'en');
+  const welsh = renderPage(ledger, 'cy', fixtureRecordWelsh);
+  expect(english).toContain('Not committed yet.');
+  expect(english).not.toContain('Recorded in <span');
+  expect(welsh).toContain('Heb ei ymrwymo eto.');
+  expect(welsh).not.toContain('Cofnodwyd yn <span');
 });

@@ -38,11 +38,14 @@ far replays have reached each declared check is the table under
 **What is still only a direction** is the rest of the reach, and it is worth
 being specific about which parts:
 
-- **The checks with no plant declared.** A plant is written once, by a person,
-  and nothing writes one for you. Epic
+- **The checks with no plant declared.** A plant is written once, and nothing
+  in the replay writes one for you. Epic
   [#62](https://github.com/async-digital-ltd/seen-to-fail/issues/62) names
-  writing plants automatically as out of scope, so until somebody writes them,
-  those checks are proved by hand or not at all.
+  writing plants automatically as out of scope. The
+  [Claude Code plugin](../plugin/README.md) has an agent propose a plant for
+  each check and keep the ones canfail scores as caught, but a person still
+  starts it and reads what it reports, so until somebody does, those checks are
+  proved by hand or not at all.
 - **A runner of this project's own.** An existing one was adapted rather than
   written, and writing one is only worth it if the adapter shows the ledger
   earns its keep and the tool cannot be made to fit.

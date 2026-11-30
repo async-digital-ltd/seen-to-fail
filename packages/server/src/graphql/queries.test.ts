@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 
 import { seedChecks, seedWorkspace } from '../database/seed.ts';
 import { get, post, query } from '../testing/graphql.ts';
+import { STALE_AFTER_DAYS } from '../staleness.ts';
 import { useTestDatabase } from '../testing/test-database.ts';
 import { statusName } from './enums.ts';
 import { createGraphQLServer, healthRoute, readinessRoute } from './server.ts';
@@ -39,6 +40,7 @@ interface CheckSummaryFields {
   readonly name: string;
   readonly area: string;
   readonly status: string;
+  readonly statusFrom: string;
   readonly lastCaughtOn: string | null;
   readonly lastRunOn: string | null;
   readonly runCount: number;
@@ -53,6 +55,7 @@ const checkSummaryFields = `
   name
   area
   status
+  statusFrom
   lastCaughtOn
   lastRunOn
   runCount
@@ -117,6 +120,7 @@ it('reports the counts and dates that travel beside a status', async () => {
   // and still has a catch to report from before it was.
   expect(broken).toMatchObject({
     status: 'BROKEN',
+    statusFrom: 'TEST_RUN',
     runCount: 2,
     caughtCount: 1,
     missedCount: 1,
@@ -133,6 +137,7 @@ it('reports the counts and dates that travel beside a status', async () => {
   // null means "nothing recorded" rather than zero.
   expect(neverRun).toMatchObject({
     status: 'UNPROVEN',
+    statusFrom: 'OBSERVATION',
     runCount: 0,
     caughtCount: 0,
     missedCount: 0,
@@ -148,6 +153,7 @@ it('reports the counts and dates that travel beside a status', async () => {
   // finding it off. Null is what says so.
   expect(nothingRecorded).toMatchObject({
     status: 'UNARMED',
+    statusFrom: 'NOTHING',
     lastArmed: null,
     lastSeenArmedOn: null,
   });
@@ -303,6 +309,21 @@ it('counts every status, including the ones no check holds', async () => {
   });
 });
 
+it('says the staleness threshold it derived every status with', async () => {
+  const read = async (server: ReturnType<typeof createGraphQLServer>) =>
+    (await query<{ staleAfterDays: number }>(server, '{ staleAfterDays }'))
+      .staleAfterDays;
+
+  expect(await read(createGraphQLServer({ database: database.client() }))).toBe(
+    STALE_AFTER_DAYS,
+  );
+  expect(
+    await read(
+      createGraphQLServer({ database: database.client(), staleAfterDays: 45 }),
+    ),
+  ).toBe(45);
+});
+
 it('answers with null for an id nothing is recorded under', async () => {
   const server = await seededServer();
 
@@ -456,4 +477,109 @@ it('says what each run did, why, and where it came from', async () => {
       sourceRunUrl: null,
     },
   ]);
+});
+
+/**
+ * The kinds of defect a check has been seen to catch (#295), through the API:
+ * each kind once, in the order PlantKind lists them, from caught runs only.
+ * A run's own kind reads null where nobody declared one.
+ */
+it('lists the kinds each check has been seen to catch, and none for a check with no catch', async () => {
+  const client = database.client();
+  const checkIds: string[] = [];
+  for (const name of ['Caught two kinds', 'Caught no declared kind']) {
+    const inserted = await client.query<{ id: string }>(
+      `INSERT INTO checks (name, area, protects, how_to_tell_armed)
+       VALUES ($1, 'CI', '', '') RETURNING id`,
+      [name],
+    );
+    const id = inserted.rows[0]?.id;
+    if (id === undefined) {
+      throw new Error('Inserting a check returned no id.');
+    }
+    checkIds.push(id);
+  }
+  const [both, none] = checkIds;
+  const runs: [string | undefined, string, string | null][] = [
+    [both, 'caught', 'security'],
+    [both, 'caught', 'wrong-answer'],
+    [both, 'missed', 'crash'],
+    [none, 'missed', 'crash'],
+    [none, 'caught', null],
+  ];
+  for (const [checkId, outcome, kind] of runs) {
+    await client.query(
+      `INSERT INTO test_runs
+         (check_id, run_on, planted, expected, outcome, source, plant_kind)
+       VALUES ($1, '2026-03-01', 'A plant', 'It fails', $2, 'hand', $3)`,
+      [checkId, outcome, kind],
+    );
+  }
+  const server = createGraphQLServer({ database: client, asOf: '2026-03-02' });
+
+  const {
+    checks: { checks },
+  } = await query<
+    Listed<{
+      name: string;
+      kindsCaught: string[];
+      runs: { kind: string | null }[];
+    }>
+  >(server, '{ checks { checks { name kindsCaught runs { kind } } } }');
+
+  const byName = new Map(checks.map((check) => [check.name, check]));
+  expect(byName.get('Caught two kinds')?.kindsCaught).toStrictEqual([
+    'WRONG_ANSWER',
+    'SECURITY',
+  ]);
+  expect(byName.get('Caught no declared kind')?.kindsCaught).toStrictEqual([]);
+  expect(
+    byName
+      .get('Caught no declared kind')
+      ?.runs.map((run) => run.kind)
+      .sort(),
+  ).toStrictEqual(['CRASH', null]);
+});
+
+/**
+ * The tool and version that scored a replay (#101), through the API, and null
+ * for both on a run typed in by hand.
+ */
+it('reads the tool and version that scored a replay, and null for a hand run', async () => {
+  const client = database.client();
+  const inserted = await client.query<{ id: string }>(
+    `INSERT INTO checks (name, area, protects, how_to_tell_armed)
+     VALUES ('Replayed', 'CI', '', '') RETURNING id`,
+  );
+  const checkId = inserted.rows[0]?.id;
+  await client.query(
+    `INSERT INTO test_runs
+       (check_id, run_on, planted, expected, outcome, source,
+        source_commit, source_run_url, tool, tool_version)
+     VALUES ($1, '2026-03-01', 'Replayed', 'It fails', 'caught', 'replay',
+             '1234567890abcdef1234567890abcdef12345678',
+             'https://ci.example.com/runs/91', 'canfail', '0.2.1'),
+            ($1, '2026-03-01', 'Typed in', 'It fails', 'caught', 'hand',
+             NULL, NULL, NULL, NULL)`,
+    [checkId],
+  );
+  const server = createGraphQLServer({ database: client, asOf: '2026-03-02' });
+
+  const {
+    checks: { checks },
+  } = await query<
+    Listed<{
+      runs: {
+        planted: string;
+        tool: string | null;
+        toolVersion: string | null;
+      }[];
+    }>
+  >(server, '{ checks { checks { runs { planted tool toolVersion } } } }');
+
+  const runs = new Map(
+    checks[0]?.runs.map((run) => [run.planted, [run.tool, run.toolVersion]]),
+  );
+  expect(runs.get('Replayed')).toStrictEqual(['canfail', '0.2.1']);
+  expect(runs.get('Typed in')).toStrictEqual([null, null]);
 });

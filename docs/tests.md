@@ -8,6 +8,7 @@ pnpm lint
 pnpm lint:workflows
 pnpm format:check
 pnpm test
+pnpm test:plugin
 ```
 
 <!-- end generated: contributor-commands -->
@@ -59,18 +60,28 @@ fails while any of them differs from what it would write, so a change to either
 source needs `pnpm readme` run before it will pass. A recorded run moves none
 of them, so a branch with runs on it needs no hand step. The replay counts,
 which a run does move, are printed by `pnpm ledger:counts` rather than
-committed (#270). The `Replay a plant` and `Record a run` workflows still run
-`pnpm readme` after writing their runs, from when it also wrote those counts
-(#265); it now changes nothing on such a branch (#271), and
-`scripts/stage-record.sh` still refuses the commit if anything outside
-`ledger/`, `docs/automatic.md` and `docs/tests.md` changed.
+committed (#270). So the `Replay a plant` and `Record a run` workflows run no
+generator after writing their runs (#271), and `scripts/stage-record.sh`
+refuses the commit if anything outside `ledger/` changed.
 
-Some tests are backed by the database. They run against `TEST_DATABASE_URL` on
-a real PostgreSQL, apply the migrations before the first of them, and empty
-every table between tests, so they are repeatable without anyone tidying up by
-hand. They fail if no database is running, which is the honest answer rather
-than a quiet skip. The status rules in [how-it-works.md](how-it-works.md) are tested that way, one fixture per
-rule, so a rule deleted from the SQL takes at least one test down with it.
+Each Vitest worker that needs application tables creates a temporary database
+on the PostgreSQL server named by `TEST_DATABASE_URL`. Its role needs permission
+to create databases. The worker runs the migrations there, empties its tables
+between tests and drops the database when it finishes. Files can run in parallel
+without clearing another worker's rows. The reset-script tests create and drop
+their own probe databases on the same server after the parallel files finish. Database-backed tests fail if
+PostgreSQL is unavailable. The status rules in [how-it-works.md](how-it-works.md)
+are tested that way, one fixture per rule, so a rule deleted from the SQL takes at least one test down with it.
+
+An interrupted runner or a timeout during database setup can leave temporary databases behind. Once all test runs
+on that server have stopped, list candidates in `psql` with the query below.
+Check the owner and name before removing a leftover with `dropdb` on the same server.
+
+```sql
+SELECT datname, pg_get_userbyid(datdba) AS owner
+FROM pg_database
+WHERE datname ~ '^stf_(worker_[0-9a-f]{32}|[0-9a-f]{32}_reset_probe_(dev|test|shared|other))$';
+```
 
 CI runs these steps, in this order, each under the name the checks job in
 `.github/workflows/ci.yml` gives it. The commands at the top of this section are
@@ -90,14 +101,15 @@ the ones it runs between applying the migrations and starting the server.
 10. Lint the workflows
 11. Check formatting
 12. Test
-13. Check the server starts
-14. Build the client
-15. Check the client bundle against its baseline
-16. Check the ledger reads
-17. Build the published ledger
-18. Check the published output
-19. Keep the published ledger as an artefact
-20. Hand the published ledger to Pages, only if `github.event_name == 'push' && github.ref == 'refs/heads/main'`
+13. Test the plugin's hook
+14. Check the server starts
+15. Build the client
+16. Check the client bundle against its baseline
+17. Check the ledger reads
+18. Build the published ledger
+19. Check the published output
+20. Keep the published ledger as an artefact
+21. Hand the published ledger to Pages, only if `github.event_name == 'push' && github.ref == 'refs/heads/main'`
 
 <!-- end generated: ci-steps -->
 

@@ -25,8 +25,10 @@ export type CreateCheckInput = {
 
 /** One planted defect, and what the check did about it. */
 export type LogTestRunInput = {
-  /** The check the defect was planted for. It has to exist. */
-  checkId: string | number;
+  /** The existing check UUID. Supply exactly one of checkId and checkKey. */
+  checkId?: string | number | null | undefined;
+  /** The existing ledger ID, such as ci-lint. */
+  checkKey?: string | null | undefined;
   /** What the check was expected to do about it. Not blank. */
   expected: string;
   /**
@@ -75,6 +77,23 @@ export type Outcome =
   /** The defect was planted and the check said nothing. */
   | 'MISSED';
 
+/**
+ * The kind of defect a plant was declared to be.
+ *
+ * Declared by the plant's author, never inferred from the plant, and never read
+ * by any status rule. A check seen to catch only one kind can still let another
+ * through, and this is how a reader can tell. The values are the fixed list in
+ * packages/replay/src/plants.ts, in its order, spelled in capitals with an
+ * underscore for each hyphen.
+ */
+export type PlantKind =
+  | 'CONFIGURATION'
+  | 'CRASH'
+  | 'DEPENDENCY'
+  | 'MISSING_CASE'
+  | 'SECURITY'
+  | 'WRONG_ANSWER';
+
 /** Evidence, on one day, about whether a check is switched on. */
 export type RecordArmingObservationInput = {
   /** What they found. */
@@ -118,6 +137,21 @@ export type Status =
   /** There is evidence it is switched on, and nothing has ever been planted for it. */
   | 'UNPROVEN';
 
+/**
+ * Which of a check's two kinds of evidence its status was read from.
+ *
+ * A status is read from the latest test run or from the latest arming
+ * observation. A check with neither reads Unarmed with nothing behind it. This
+ * names which, so a reader can tell what would move the status next.
+ */
+export type StatusEvidence =
+  /** Nothing yet: no run has settled anything and nobody has looked. */
+  | 'NOTHING'
+  /** The latest observation: somebody looked and found it switched on or off. */
+  | 'OBSERVATION'
+  /** The latest run that settled anything: it caught or it missed. */
+  | 'TEST_RUN';
+
 export type AreasQueryVariables = Exact<{ [key: string]: never }>;
 
 export type AreasQuery = { areas: Array<string> };
@@ -127,6 +161,7 @@ export type CheckDetailQueryVariables = Exact<{
 }>;
 
 export type CheckDetailQuery = {
+  staleAfterDays: number;
   check: {
     id: string;
     name: string;
@@ -134,12 +169,14 @@ export type CheckDetailQuery = {
     protects: string;
     howToTellArmed: string;
     status: Status;
+    statusFrom: StatusEvidence;
     lastCaughtOn: string | null;
     lastSettledOn: string | null;
     runCount: number;
     caughtCount: number;
     missedCount: number;
     inconclusiveCount: number;
+    kindsCaught: Array<PlantKind>;
     runs: Array<{
       id: string;
       runOn: string;
@@ -286,6 +323,7 @@ export const CheckDetailDocument = {
       selectionSet: {
         kind: 'SelectionSet',
         selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'staleAfterDays' } },
           {
             kind: 'Field',
             name: { kind: 'Name', value: 'check' },
@@ -311,6 +349,7 @@ export const CheckDetailDocument = {
                   name: { kind: 'Name', value: 'howToTellArmed' },
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'statusFrom' } },
                 {
                   kind: 'Field',
                   name: { kind: 'Name', value: 'lastCaughtOn' },
@@ -326,6 +365,7 @@ export const CheckDetailDocument = {
                   kind: 'Field',
                   name: { kind: 'Name', value: 'inconclusiveCount' },
                 },
+                { kind: 'Field', name: { kind: 'Name', value: 'kindsCaught' } },
                 {
                   kind: 'Field',
                   name: { kind: 'Name', value: 'runs' },

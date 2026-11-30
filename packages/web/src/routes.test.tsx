@@ -20,8 +20,7 @@ import {
   populated,
 } from './testing/workspace';
 
-const footerSentence =
-  'Async Digital is a one-person studio testing, in the open, what really changes when AI can write the code.';
+const footerSentence = 'Seen to Fail is made by Async Digital Ltd.';
 
 const saveRun = () => screen.findByRole('button', { name: 'Save run' });
 
@@ -163,7 +162,9 @@ describe('at a check address', () => {
   it('renders the check detail screen, asking for that id, inside the shell', async () => {
     const { calls } = renderApp({
       route: paths.check('ci-lint'),
-      answers: [answer(CheckDetailDocument, { check: null })],
+      answers: [
+        answer(CheckDetailDocument, { staleAfterDays: 30, check: null }),
+      ],
     });
 
     expect(

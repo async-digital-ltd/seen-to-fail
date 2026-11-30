@@ -3,6 +3,11 @@ import { join } from 'node:path';
 
 import { expect, it } from 'vitest';
 
+import {
+  handRunHasNoTool,
+  handRunHasNoToolVersion,
+  replayNeedsItsTool,
+} from '../database/new-records.ts';
 import { writeTemporaryLedger } from '../testing/ledger.ts';
 import { recordRun, runFilename } from './record.ts';
 import type { RecordResult } from './record.ts';
@@ -79,24 +84,31 @@ it('writes a record the loader will read back', async () => {
   expect(written).toEqual({
     ...run,
     note: 'Seen twice.',
+    kind: null,
     inconclusiveReason: null,
     source: 'hand',
     sourceCommit: null,
     sourceRunUrl: null,
+    tool: null,
+    toolVersion: null,
   });
 });
 
 /**
  * A replay records the two things that let a reader check it, and they reach
- * the file unchanged.
+ * the file unchanged, with the kind its plant declared (#295).
  */
 it('writes a replay with the commit and the run it names', async () => {
   const directory = await ledgerWithACheck();
   const result = await record(directory, {
     ...run,
+    kind: 'configuration',
     source: 'replay',
+    trigger: 'schedule',
     sourceCommit: '1234567890abcdef1234567890abcdef12345678',
     sourceRunUrl: 'https://ci.example.com/runs/91',
+    tool: 'canfail',
+    toolVersion: '0.2.1',
   });
   if (!result.ok) {
     throw new Error('The replay was refused.');
@@ -108,11 +120,49 @@ it('writes a replay with the commit and the run it names', async () => {
   expect(written).toEqual({
     ...run,
     note: null,
+    kind: 'configuration',
     inconclusiveReason: null,
     source: 'replay',
+    trigger: 'schedule',
+    sourceCommit: '1234567890abcdef1234567890abcdef12345678',
+    sourceRunUrl: 'https://ci.example.com/runs/91',
+    tool: 'canfail',
+    toolVersion: '0.2.1',
+  });
+});
+
+/**
+ * A replay recorded now names the tool that scored it (#101). The reader takes
+ * one without, because every replay recorded before tools were recorded is one,
+ * but the recorder writes no new one.
+ */
+it('refuses a new replay that does not name its tool, and writes nothing', async () => {
+  const directory = await ledgerWithACheck();
+  const result = await record(directory, {
+    ...run,
+    source: 'replay',
+    trigger: 'schedule',
     sourceCommit: '1234567890abcdef1234567890abcdef12345678',
     sourceRunUrl: 'https://ci.example.com/runs/91',
   });
+
+  expect(result.ok ? [] : result.errors).toEqual([replayNeedsItsTool]);
+  expect(await runFiles(directory)).toEqual([]);
+});
+
+it('refuses a run typed in by hand that names a tool, and writes nothing', async () => {
+  const directory = await ledgerWithACheck();
+  const result = await record(directory, {
+    ...run,
+    tool: 'canfail',
+    toolVersion: '0.2.1',
+  });
+
+  expect(result.ok ? [] : result.errors).toEqual([
+    handRunHasNoTool,
+    handRunHasNoToolVersion,
+  ]);
+  expect(await runFiles(directory)).toEqual([]);
 });
 
 /**
@@ -124,6 +174,7 @@ it('refuses a replay with no commit and writes nothing', async () => {
   const result = await record(directory, {
     ...run,
     source: 'replay',
+    trigger: 'schedule',
     sourceRunUrl: 'https://ci.example.com/runs/91',
   });
 
@@ -173,14 +224,19 @@ it('names a file for what is in it, not for how it was built', () => {
     runOn: '2026-09-18',
     planted: 'A rule violation.',
     expected: 'The lint step fails.',
+    kind: null,
     outcome: 'caught',
     inconclusiveReason: null,
     note: null,
     source: 'hand',
     sourceCommit: null,
     sourceRunUrl: null,
+    tool: null,
+    toolVersion: null,
   } as const;
   const backwards = {
+    toolVersion: null,
+    tool: null,
     sourceRunUrl: null,
     sourceCommit: null,
     source: 'hand',
@@ -188,6 +244,7 @@ it('names a file for what is in it, not for how it was built', () => {
     inconclusiveReason: null,
     outcome: 'caught',
     expected: 'The lint step fails.',
+    kind: null,
     planted: 'A rule violation.',
     runOn: '2026-09-18',
     checkId: 'ci-lint',
