@@ -1,0 +1,16 @@
+{
+  "checkId": "ci-type-check",
+  "runOn": "2026-12-07",
+  "planted": "STATUSES loses its as const, so Status widens to string.",
+  "expected": "The type check fails.",
+  "kind": "missing-case",
+  "outcome": "caught",
+  "inconclusiveReason": null,
+  "note": null,
+  "source": "replay",
+  "sourceCommit": "bbe54cd2225efdfcf35e15754b803c16f0fa8e11",
+  "sourceRunUrl": "https://github.com/async-digital-ltd/seen-to-fail/actions/runs/47851416083",
+  "trigger": "schedule",
+  "tool": "canfail",
+  "toolVersion": "0.2.1"
+}

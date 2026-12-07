@@ -1,0 +1,16 @@
+{
+  "checkId": "ci-codegen-check",
+  "runOn": "2026-12-07",
+  "planted": "The status counts query stops asking for the total and is not regenerated, so the typed query the client reads still promises a field the server is no longer asked for.",
+  "expected": "The check of the generated types fails.",
+  "kind": "configuration",
+  "outcome": "caught",
+  "inconclusiveReason": null,
+  "note": null,
+  "source": "replay",
+  "sourceCommit": "bbe54cd2225efdfcf35e15754b803c16f0fa8e11",
+  "sourceRunUrl": "https://github.com/async-digital-ltd/seen-to-fail/actions/runs/47851416083",
+  "trigger": "schedule",
+  "tool": "canfail",
+  "toolVersion": "0.2.1"
+}
