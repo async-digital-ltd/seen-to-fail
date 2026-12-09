@@ -60,7 +60,11 @@ being specific about which parts:
   ([#74](https://github.com/async-digital-ltd/seen-to-fail/issues/74)).
 - **Plants that need a branch pushed and another workflow's verdict awaited.**
   Everything here replays in place, on one runner, in one job. Anything else is
-  a later epic if in-place replays prove useful.
+  a later epic if in-place replays prove useful. The check of the generated
+  types no longer needs one: it compares against git's index and puts back the
+  files it regenerates, so since
+  [#236](https://github.com/async-digital-ltd/seen-to-fail/issues/236) it is
+  planted in place like the rest.
 
 Some checks cannot be broken on purpose in any of those ways, a review bot or
 branch protection among them. Those stay manual. Thirty days stays too, as a

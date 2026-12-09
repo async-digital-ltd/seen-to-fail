@@ -50,8 +50,9 @@ in `scripts/lint-workflows.sh`.
 The server's resolver types and the client's typed queries are generated from
 `packages/server/schema.graphql` and checked in. After changing the schema or a
 `.graphql` query in `packages/web`, run `pnpm codegen`. CI runs
-`pnpm codegen:check`, which regenerates both and fails when the result differs
-from what is committed.
+`pnpm codegen:check`, which regenerates both, fails when the result differs
+from what git holds, and then puts the generated files back as git holds them,
+so after a failure run `pnpm codegen` to write them.
 
 The commands above, the list of packages and the list of CI's steps below are
 written from the tree rather than by hand. `pnpm readme` rewrites them from

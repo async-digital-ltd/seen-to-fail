@@ -6,6 +6,7 @@ import { parseDeclaredChecks, parsePlantedChecks } from '@seen-to-fail/replay';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { stepsOf } from '../readme/generated.ts';
 import { loadLedger } from './load.ts';
 import { ledgerDirectory, repositoryRoot } from './location.ts';
 
@@ -116,6 +117,24 @@ describe('the plant declaration this repository commits', () => {
    * being told. The replay package's README says a path can be checked with
    * `ls`; this is that, run on every push.
    */
+  it('replays the generated types check with the command CI runs, put-back and all', async () => {
+    // Since #236 the put-back lives inside `pnpm codegen:check`, so the plant
+    // proves the command CI runs only while both run that same text. A run
+    // line written out here instead would be a second definition of the check.
+    const declared = (await declaration()).checks.find(
+      (check) => check.checkId === 'ci-codegen-check',
+    );
+    const step = stepsOf(
+      await readFile(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8'),
+      'checks',
+    ).find((each) => each.name === 'Check the generated types are current');
+    expect(step?.work).toEqual({
+      kind: 'command',
+      command: declared?.run,
+    });
+    expect(declared?.dependsOn).toContain('scripts/check-codegen.sh');
+  });
+
   it('depends only on paths that exist in the tree', async () => {
     for (const check of (await declaration()).checks) {
       for (const dependency of check.dependsOn ?? []) {
