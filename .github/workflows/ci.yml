@@ -73,6 +73,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # Ahead of Node, because the Node step's dependency cache is a pnpm store
       # and it needs pnpm on the PATH to find where that store lives. The
