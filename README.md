@@ -114,7 +114,8 @@ copy:
 5. Rewrite or remove this README and `docs/`. `packages/server/src/readme/`
    holds their counts to the tree, so `pnpm test` fails once your ledger
    differs. The published page also carries a "Made by" link to this project's
-   studio, in `packages/server/src/ledger/page.ts`. The sample workspace that
+   studio and a "Directed by" link to the person who directed it, both in
+   `packages/server/src/ledger/page.ts`. The sample workspace that
    `pnpm db:seed` loads is invented data for the local app and never touches the
    ledger, so it can stay.
 
