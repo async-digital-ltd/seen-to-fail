@@ -381,10 +381,10 @@ it('names icons that are committed beside the renderer', () => {
 });
 
 /**
- * Six destinations and no seventh: a commit in this repository, the run a
+ * Seven destinations and no eighth: a commit in this repository, the run a
  * replay named, the export beside the page, the repository itself, the README
- * section on what belongs on a public ledger (#240), and the studio that built
- * it. The page's own address and its preview image are also
+ * section on what belongs on a public ledger (#240), the studio that built
+ * it, and the page of the person who directed it. The page's own address and its preview image are also
  * written out, absolute, in the link-preview tags (#237); they are not places
  * the page sends a reader, but they are addresses on it, so they are named
  * here too. So are the icons beside the page (#254), which a browser shows
@@ -398,7 +398,7 @@ it('names icons that are committed beside the renderer', () => {
  * that is not a commit. Rendering the other would let a page that dropped the
  * run link pass.
  */
-it('links only to a commit, a run a record named, the export, the repository, its public-ledger section or the studio', () => {
+it('links only to a commit, a run a record named, the export, the repository, its public-ledger section, the studio or the person who directed it', () => {
   const page = renderPage(fixtureSnapshot(fixtureContentsFromAReplay()), 'en');
   const urls = [...page.matchAll(/https?:\/\/[^"'\s]+/g)].map(
     (match) => match[0],
@@ -406,11 +406,13 @@ it('links only to a commit, a run a record named, the export, the repository, it
 
   const repository = 'https://github.com/async-digital-ltd/seen-to-fail';
   const studio = 'https://async-digital.com';
+  const director = 'https://nashy.solutions/';
   const why = `${repository}#what-belongs-on-a-public-ledger`;
   expect(urls).toContain(fixtureReplayRunUrl);
   expect(urls).toContain(why);
   expect(urls).toContain(repository);
   expect(urls).toContain(studio);
+  expect(urls).toContain(director);
   expect(urls).toContain(livePage);
   expect(urls).toContain(livePreview);
   const hrefs = [...page.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
@@ -430,6 +432,7 @@ it('links only to a commit, a run a record named, the export, the repository, it
       url === repository ||
       url === why ||
       url === studio ||
+      url === director ||
       url === livePage ||
       url === livePreview ||
       url === exported ||
