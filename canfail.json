@@ -406,6 +406,43 @@
           "expect": "\\ncssBytes grew past the tolerance of [0-9.]+% over the baseline"
         }
       ]
+    },
+    {
+      "name": "Generated types are current",
+      "checkId": "ci-codegen-check",
+      "dependsOn": [
+        ".github/workflows/ci.yml",
+        ".nvmrc",
+        ".prettierrc.json",
+        "canfail.json",
+        "package.json",
+        "packages/server/codegen.ts",
+        "packages/server/package.json",
+        "packages/server/schema.graphql",
+        "packages/server/src/graphql/generated",
+        "packages/web/codegen.ts",
+        "packages/web/package.json",
+        "packages/web/src",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "scripts/check-codegen.sh"
+      ],
+      "expected": "The check of the generated types fails.",
+      "run": "pnpm codegen:check",
+      "timeout": 60,
+      "evidence": {
+        "expect": "packages/web codegen: Done"
+      },
+      "breaks": [
+        {
+          "name": "The status counts query stops asking for the total and is not regenerated, so the typed query the client reads still promises a field the server is no longer asked for.",
+          "kind": "configuration",
+          "file": "packages/web/src/graphql/status-counts.graphql",
+          "replace": "    broken\n    total\n",
+          "with": "    broken\n",
+          "expect": "diff --git a/packages/web/src/graphql/generated/graphql\\.ts"
+        }
+      ]
     }
   ]
 }

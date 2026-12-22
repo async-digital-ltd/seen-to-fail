@@ -1,0 +1,16 @@
+{
+  "checkId": "ci-workflow-lint",
+  "runOn": "2026-12-07",
+  "planted": "waiting-branches.yml uses actions/checkout@v7, a tag anyone who can write to that repository can move, rather than a commit SHA, which actionlint accepts.",
+  "expected": "The workflow lint or the script lint fails.",
+  "kind": "dependency",
+  "outcome": "caught",
+  "inconclusiveReason": null,
+  "note": null,
+  "source": "replay",
+  "sourceCommit": "bbe54cd2225efdfcf35e15754b803c16f0fa8e11",
+  "sourceRunUrl": "https://github.com/async-digital-ltd/seen-to-fail/actions/runs/47851416083",
+  "trigger": "schedule",
+  "tool": "canfail",
+  "toolVersion": "0.2.1"
+}

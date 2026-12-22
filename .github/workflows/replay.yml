@@ -71,7 +71,13 @@ name: Replay a plant
 # forty still clears. The four checks #228 declared, one break each, add twenty:
 # the format check at 60 seconds, the lint and the client build at 120, and the
 # tests at 300, against 4, 15, 1 and 49 seconds in CI run 37287748519. That is
-# fifty-five, so the timeout is now sixty. A plant
+# fifty-five, so the timeout became sixty. Counted again from canfail.json for
+# #236, one run without the plant and one per break for each check, each at
+# its check's timeout, the declared runs came to 3600 seconds before it, which
+# left sixty minutes nothing for the setup. The plant #236
+# declared for the generated types check adds two runs at 60 seconds, which
+# takes the sum to 3720 seconds, sixty-two minutes, so on 30 November 2026 the
+# owner ruled the timeout up to seventy. A plant
 # added later adds its check's timeout to that sum, so adding one means
 # checking the job's timeout still clears it.
 #
@@ -134,9 +140,9 @@ name: Replay a plant
 # #146, which gave each its record and its plant in one change. The format
 # check, the lint, the tests and the client build were given plants on #228
 # while they still carried an observation and no run. `ci-codegen-check`
-# carries a run typed in by hand (#231) and no plant, so neither route here
-# can refresh it and its proof goes Stale unless a person plants it again or
-# #236 is built. A check that carries an observation and no run reads Unproven
+# carried a run typed in by hand (#231) and no plant until #236, which made
+# `pnpm codegen:check` put back the files it regenerates so the tree comes back
+# after a plant, and declared one. A check that carries an observation and no run reads Unproven
 # and has no proof for a floor to keep alive; a plant for it is written by a
 # person, and nothing here writes one.
 #
@@ -317,7 +323,7 @@ jobs:
     # A nothing-due run skips this job, and with it the service below.
     if: needs.select.outputs.lane == 'all' || needs.select.outputs.lane == 'due'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 70
     permissions:
       contents: write
 

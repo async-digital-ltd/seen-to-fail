@@ -116,6 +116,8 @@ const entries: Readonly<Record<string, string>> = {
     'Mae gwiriad lint y llifoedd gwaith neu wiriad lint y sgriptiau yn methu.',
   'The workflow lint fails.': 'Mae gwiriad lint y llifoedd gwaith yn methu.',
   'The client build fails.': 'Mae adeiladu’r cleient yn methu.',
+  'The check of the generated types fails.':
+    'Mae’r gwiriad o’r mathau a gynhyrchwyd yn methu.',
   'The bundle check fails, so the run does not go green.':
     'Mae’r gwiriad bwndel yn methu, felly nid yw’r rhediad yn troi’n wyrdd.',
   'The server start check fails, so the run does not go green.':
@@ -179,6 +181,8 @@ const entries: Readonly<Record<string, string>> = {
     'Mae pwynt mynediad y cleient yn mewnforio’r cyfan o `graphql` ac yn ei gadw, sy’n adeiladu ac yn pasio’r gwiriad mathau tra bo’r JavaScript yn tyfu tua hanner.',
   'The base stylesheet gains four shadow classes nothing uses, which grows the CSS by about one and a half per cent and the whole build by well under one, so only the CSS limit can catch it.':
     'Mae’r ddalen arddull sylfaenol yn ennill pedwar dosbarth cysgod nad oes dim yn eu defnyddio, sy’n tyfu’r CSS tua un a hanner y cant a’r allbwn adeiladu cyfan ymhell dan un y cant, felly dim ond terfyn y CSS a all ddal y newid.',
+  'The status counts query stops asking for the total and is not regenerated, so the typed query the client reads still promises a field the server is no longer asked for.':
+    'Mae’r ymholiad cyfrif statws yn peidio â gofyn am y cyfanswm ac nid yw’n cael ei ailgynhyrchu, felly mae’r ymholiad wedi’i deipio y mae’r cleient yn ei ddarllen yn dal i addo maes nad yw’r gweinydd yn cael ei holi amdano mwyach.',
 
   // What was planted in the runs recorded by hand.
   'A script tag appended to the built page, which the step exists to refuse.':

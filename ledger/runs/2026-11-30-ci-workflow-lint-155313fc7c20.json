@@ -1,0 +1,16 @@
+{
+  "checkId": "ci-workflow-lint",
+  "runOn": "2026-11-30",
+  "planted": "replay.yml reads inputs.only_due where the input is named only-due, so a dispatch ticked to replay only what is due would replay everything.",
+  "expected": "The workflow lint or the script lint fails.",
+  "kind": "configuration",
+  "outcome": "caught",
+  "inconclusiveReason": null,
+  "note": null,
+  "source": "replay",
+  "sourceCommit": "eadfcfdc6b9ffda69391f706e49bff2c4ddf2600",
+  "sourceRunUrl": "https://github.com/async-digital-ltd/seen-to-fail/actions/runs/46449594320",
+  "trigger": "schedule",
+  "tool": "canfail",
+  "toolVersion": "0.2.1"
+}

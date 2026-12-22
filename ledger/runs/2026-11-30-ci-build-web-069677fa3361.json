@@ -1,0 +1,16 @@
+{
+  "checkId": "ci-build-web",
+  "runOn": "2026-11-30",
+  "planted": "The page's script names /src/main.ts where the entry is /src/main.tsx, which the type check cannot see because it never reads the page.",
+  "expected": "The client build fails.",
+  "kind": "crash",
+  "outcome": "caught",
+  "inconclusiveReason": null,
+  "note": null,
+  "source": "replay",
+  "sourceCommit": "eadfcfdc6b9ffda69391f706e49bff2c4ddf2600",
+  "sourceRunUrl": "https://github.com/async-digital-ltd/seen-to-fail/actions/runs/46449594320",
+  "trigger": "schedule",
+  "tool": "canfail",
+  "toolVersion": "0.2.1"
+}

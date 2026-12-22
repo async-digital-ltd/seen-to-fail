@@ -779,7 +779,9 @@ h4 { margin: 0; font-weight: 600; }
 footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 1.5rem; color: var(--muted); font-size: 0.875rem; }
 .foot-line { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem 1.5rem; }
 .studio { display: flex; align-items: center; gap: 1rem; width: fit-content; min-height: 44px; color: var(--muted); text-decoration: none; }
-.studio svg { display: block; height: 3rem; width: auto; color: var(--studio); }`;
+.studio svg { display: block; height: 3rem; width: auto; color: var(--studio); }
+.made-by { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.director { line-height: 44px; }`;
 
 /**
  * The file each language's page is written to, at the root of the site (#284).
@@ -801,6 +803,15 @@ export const studioHomes = {
   en: 'https://async-digital.com',
   cy: 'https://async-digital.com/index.cy.html?lang=cy',
 } as const satisfies Record<PageLanguage, string>;
+
+/**
+ * The person who directed the project, named beside the studio mark in the
+ * footer and linked to his own site. The name is the same in every language.
+ */
+export const director = {
+  name: 'Rob Nash',
+  home: 'https://nashy.solutions/',
+} as const;
 
 /**
  * Where a page is served. The site's index is its root address, the way the
@@ -973,7 +984,10 @@ ${words.howItWorks(ledger.staleAfterDays)}
 <span>${built}</span>
 <a href="${escapeHtml(repository)}">${words.onGitHub(escapeHtml(ledger.repository))}</a>
 </div>
+<div class="made-by">
 <a class="studio" href="${escapeHtml(studioHomes[words.language])}"><span>${words.madeBy}</span>${studioMark}</a>
+<span class="director">${words.directedBy} <a href="${director.home}">${director.name}</a></span>
+</div>
 </footer>
 </div>
 </body>

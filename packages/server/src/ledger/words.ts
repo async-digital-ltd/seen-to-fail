@@ -155,6 +155,8 @@ export interface PageWords {
   /** A link's text naming the repository on GitHub, escaped. HTML. */
   readonly onGitHub: (repository: Html) => Html;
   readonly madeBy: string;
+  /** The words before the name of the person who directed the project. */
+  readonly directedBy: string;
 }
 
 const englishNumberWords = [
@@ -333,6 +335,7 @@ export const english: PageWords = {
 <p>This page is read-only: it has no filter bar and no server behind it. The filter works when you run the app locally. The same ledger is published beside this page as <a href="ledger.json"><code>ledger.json</code></a>.</p>`,
   onGitHub: (repository) => `${repository} on GitHub ↗`,
   madeBy: 'Made by',
+  directedBy: 'Directed by',
 };
 
 /**
@@ -514,6 +517,7 @@ export const welsh: PageWords = {
 <p>Darllen yn unig yw’r dudalen hon: nid oes ganddi far hidlo na gweinydd y tu ôl iddi. Mae’r hidlydd yn gweithio pan fyddwch yn rhedeg yr ap yn lleol. Cyhoeddir yr un cyfriflyfr wrth ymyl y dudalen hon fel <a href="ledger.json"><code>ledger.json</code></a>.</p>`,
   onGitHub: (repository) => `${repository} ar GitHub ↗`,
   madeBy: 'Gwnaed gan',
+  directedBy: 'Dan gyfarwyddyd',
 };
 
 /** The words for each language, by its code. */

@@ -243,8 +243,8 @@ activity (recorded on #111). The floor answers a quiet repository only as far as
 those two hold.
 
 **Which checks this covers: every declared one.** Every check in the ledger
-carries runs, so each has a status the backstop can age, and every one but
-`ci-codegen-check` has a plant. A check never replayed is measured against the
+carries runs, so each has a status the backstop can age, and every one has a
+plant. A check never replayed is measured against the
 empty tree, so the dependency route selects it at the first replay after its
 declaration lands. The four declared on #228 carried an arming observation and
 no run until the replay dispatched on 5 October 2026 was merged, and the bundle
@@ -253,11 +253,10 @@ Before #270 a declaration could not merge until its first replay had run on
 its branch, because the documentation's tests wanted that run named. Since
 then a declaration merges on its own and, with an arming observation, reads
 Unproven until the next replay
-reaches it. `ci-codegen-check` has no plant, for the
-reason given at the end of this section. Its one run was planted and typed in
-by a person on 5 October 2026 (#231), so it reads Proven, but there is no route
-here for a floor to keep that proof alive, and it goes Stale unless a person
-plants it again or #236 is built.
+reaches it. `ci-codegen-check` was declared on #236, for the reason given at
+the end of this section. Its one run before then was planted and typed in by a
+person on 5 October 2026 (#231), and since that run is older than the floor,
+the first replay after the declaration lands selects it on that route as well.
 
 `canfail.json` declares the first six like this. `ci-type-check` was declared first, with two
 breaks against `pnpm typecheck`. Three more were declared on #110, which
@@ -353,17 +352,39 @@ Both were seen caught under `canfail` 0.2.1 on a development machine before
 they were declared, beside a control that swapped the two `expect` lines, which
 scored `wrong-failure` for each.
 
-`ci-codegen-check` has no plant, and not for want of one. Its step regenerates
-the types and asks git whether anything differs from what is committed, so the
-defect it catches is a committed one, and a plant `canfail` applies is never
-committed. Measured under 0.2.1 on 5 October 2026: a hand edit to a generated
-file is regenerated over, the comparison passes, and `canfail` scores it
-`blind`; a query edited without regenerating is caught, but the generator
-rewrites two generated files that `canfail` does not put back, so the replay's
-tree check would refuse the whole run and record nothing for any check in it.
-Proving this check needs a plant that is committed, which is the "branch
-pushed" kind of plant the root README's roadmap, now
-[`docs/roadmap.md`](../../docs/roadmap.md), names as a later direction.
+`ci-codegen-check` was the last declared, on #236, and it needed a change to
+the check rather than a cleverer plant. Its step regenerates the types and asks
+git whether anything differs from the index, not from the last commit, so a
+query edited and never committed is caught. Measured under 0.2.1 on 5 October
+2026: a hand edit to a generated file is regenerated over, the comparison
+passes, and `canfail` scores it `blind`; a query edited without regenerating is
+caught, but the generator rewrites two generated files that `canfail` does not
+put back, so the replay's tree check would refuse the whole run and record
+nothing for any check in it. That was read at the time as needing a committed
+plant, the "branch pushed" kind
+[`docs/roadmap.md`](../../docs/roadmap.md) names as a later direction. Since
+#236, `pnpm codegen:check` runs `scripts/check-codegen.sh`, which compares and
+then puts both generated folders back as git holds them, so the tree comes back
+and CI and the replay run the same command. Its one break drops `total` from
+the status counts query:
+
+```json
+{
+  "name": "The status counts query stops asking for the total and is not regenerated, so the typed query the client reads still promises a field the server is no longer asked for.",
+  "kind": "configuration",
+  "file": "packages/web/src/graphql/status-counts.graphql",
+  "replace": "    broken\n    total\n",
+  "with": "    broken\n",
+  "expect": "diff --git a/packages/web/src/graphql/generated/graphql\\.ts"
+}
+```
+
+It was seen caught under `canfail` 0.2.1 on a development machine before it was
+declared, with the tree clean afterwards, beside three controls each seen to
+fail: an `expect` naming nothing the check prints scored `wrong-failure`; the
+old run line, with no put-back, scored the catch but left the tree dirty, which
+the tree check refused; and the hand edit to a generated file still scored
+`blind`, so the put-back turns no pass into a fail.
 
 The build derives every status in PostgreSQL, so the replay job now starts the
 same service container CI does and creates and migrates the databases before
