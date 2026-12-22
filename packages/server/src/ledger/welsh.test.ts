@@ -428,6 +428,23 @@ it('sends the footer studio link to the studio home in the page’s language', (
 });
 
 /**
+ * Beside the studio mark, the footer names the person who directed the project
+ * and links to his own site, in the page's own words.
+ */
+it('names the person who directed the project in the footer, in the page’s language', () => {
+  const english = renderPage(fixtureSnapshot(), 'en');
+  const welsh = renderPage(fixtureSnapshot(), 'cy', fixtureRecordWelsh);
+  const link = '<a href="https://nashy.solutions/">Rob Nash</a>';
+
+  expect(
+    english.split(`<span class="director">Directed by ${link}</span>`),
+  ).toHaveLength(2);
+  expect(
+    welsh.split(`<span class="director">Dan gyfarwyddyd ${link}</span>`),
+  ).toHaveLength(2);
+});
+
+/**
  * The Welsh half of the English page's help text about a plant no check sees
  * (#294): it is recorded as missed, because the ledger cannot tell it from a
  * weak check.
