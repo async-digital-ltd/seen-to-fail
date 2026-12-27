@@ -1,5 +1,5 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { Client } from 'pg';
@@ -19,6 +19,7 @@ import {
   renderSitemap,
   sitemapFilename,
 } from './discovery.ts';
+import { onwardPictures } from './onward.ts';
 import {
   iconFilenames,
   languagePageFilenames,
@@ -82,11 +83,16 @@ export const pageFilenames = [pageFilename, welshPageFilename] as const;
 
 /**
  * The files committed beside the renderer and copied out as they are: the
- * link-preview image and the icons (#254). Nothing about them comes from the
+ * link-preview image, the icons (#254) and the pictures on the cards that link
+ * to other products. Nothing about them comes from the
  * record, so there is nothing for the build to check them against; the
  * published-output check reads them off disk.
  */
-const copiedFilenames = [previewImageFilename, ...iconFilenames];
+const copiedFilenames = [
+  previewImageFilename,
+  ...iconFilenames,
+  ...onwardPictures,
+];
 
 /** Thrown when the ledger itself is refused, naming every issue. */
 export class LedgerRefusedError extends Error {
@@ -360,6 +366,7 @@ export async function buildLedger(
   const copiedPaths: string[] = [];
   for (const filename of copiedFilenames) {
     const target = join(options.outputDirectory, filename);
+    await mkdir(dirname(target), { recursive: true });
     await copyFile(
       fileURLToPath(new URL(`./${filename}`, import.meta.url)),
       target,

@@ -23,6 +23,7 @@ import {
   sitemapFilename,
   welshPageFilename,
 } from './build.ts';
+import { onwardPictures } from './onward.ts';
 import type { BuildResult } from './build.ts';
 import { ledgerCheckUuid, ledgerFileUuid } from './identity.ts';
 import { loadLedger } from './load.ts';
@@ -671,7 +672,7 @@ it('publishes the statuses the check_summaries function derives', async () => {
  * the page in Welsh, written by the same run from the same snapshot and listed
  * in the sitemap beside the English one.
  */
-it('writes a page in English and in Welsh, an export, the not-found page, the preview image, the icons, robots.txt and the sitemap, and nothing else', async () => {
+it('writes a page in English and in Welsh, an export, the not-found page, the preview image, the icons, the pictures of other products, robots.txt and the sitemap, and nothing else', async () => {
   const directory = await writeTemporaryLedger({
     'checks/ci-lint.json': check,
   });
@@ -686,8 +687,12 @@ it('writes a page in English and in Welsh, an export, the not-found page, the pr
     sitemapFilename,
     welshPageFilename,
     ...iconFilenames,
+    ...onwardPictures,
   ].sort();
-  expect((await readdir(outputDirectory)).sort()).toEqual(expected);
+  const files = (await readdir(outputDirectory, { recursive: true })).filter(
+    (name) => name !== 'onward',
+  );
+  expect(files.sort()).toEqual(expected);
   expect(written).toHaveLength(expected.length);
 
   const sitemap = await readFile(

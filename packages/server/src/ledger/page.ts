@@ -2,6 +2,7 @@ import type { Status } from '@seen-to-fail/filter';
 
 import { outcomeSettlesSomething } from '../database/rows.ts';
 import type { IsoDate } from '../database/rows.ts';
+import { onwardSection, onwardStyle } from './onward.ts';
 import { recordPieces } from './record-text.ts';
 import type { RecordWelsh } from './record-text.ts';
 import type {
@@ -781,7 +782,8 @@ footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--bord
 .studio { display: flex; align-items: center; gap: 1rem; width: fit-content; min-height: 44px; color: var(--muted); text-decoration: none; }
 .studio svg { display: block; height: 3rem; width: auto; color: var(--studio); }
 .made-by { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
-.director { line-height: 44px; }`;
+.director { line-height: 44px; }
+${onwardStyle}`;
 
 /**
  * The file each language's page is written to, at the root of the site (#284).
@@ -979,6 +981,7 @@ ${grouped.map((area) => areaSection(words, ledger, area)).join('\n')}
 ${words.howItWorks(ledger.staleAfterDays)}
 </div>
 </details>
+${onwardSection(language)}
 <footer>
 <div class="foot-line">
 <span>${built}</span>
