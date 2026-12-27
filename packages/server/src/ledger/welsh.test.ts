@@ -12,6 +12,7 @@ import {
 } from '../testing/ledger.ts';
 import { ledgerCheckUuid } from './identity.ts';
 import { readableDay, renderPage } from './page.ts';
+import { onwardSection } from './onward.ts';
 import { recordWelsh } from './record-welsh.ts';
 import type { PublishedLedger } from './snapshot.ts';
 
@@ -312,7 +313,13 @@ it('prints every record text the Welsh page shows in Welsh, with nothing tagged 
   expect(welsh).not.toContain('lang-note');
   expect(welsh).not.toContain('yn Saesneg, fel y cafodd ei ysgrifennu');
 
-  const taggedEnglish = [...welsh.matchAll(/<(\w+)[^>]* lang="en"[^>]*>/gu)];
+  // The cards for other products, at the foot of the page, are not the record
+  // and name a book by its English title, so they are left out here.
+  const cards = onwardSection('cy');
+  expect(welsh).toContain(cards);
+  const taggedEnglish = [
+    ...welsh.replace(cards, '').matchAll(/<(\w+)[^>]* lang="en"[^>]*>/gu),
+  ];
   expect(taggedEnglish.length).toBeGreaterThan(0);
   for (const [tag, element] of taggedEnglish) {
     expect(['code', 'span']).toContain(element);

@@ -31,6 +31,7 @@ import {
 } from './page.ts';
 import { ledgerCheckUuid } from './identity.ts';
 import { repositoryRoot } from './location.ts';
+import { onwardAddresses } from './onward.ts';
 import { buildSnapshot } from './snapshot.ts';
 import type { PublishedCheck, PublishedLedger } from './snapshot.ts';
 
@@ -398,7 +399,7 @@ it('names icons that are committed beside the renderer', () => {
  * that is not a commit. Rendering the other would let a page that dropped the
  * run link pass.
  */
-it('links only to a commit, a run a record named, the export, the repository, its public-ledger section, the studio or the person who directed it', () => {
+it('links only to a commit, a run a record named, the export, the repository, its public-ledger section, the studio, the person who directed it or another product', () => {
   const page = renderPage(fixtureSnapshot(fixtureContentsFromAReplay()), 'en');
   const urls = [...page.matchAll(/https?:\/\/[^"'\s]+/g)].map(
     (match) => match[0],
@@ -424,6 +425,7 @@ it('links only to a commit, a run a record named, the export, the repository, it
   const welshLink = 'index.cy.html';
   expect(urls).toContain(welshPage);
   expect(hrefs).toContain(welshLink);
+  expect(urls).toContain('https://coworker.async-digital.com/');
   for (const url of [...urls, ...hrefs]) {
     if (
       url === welshPage ||
@@ -436,6 +438,7 @@ it('links only to a commit, a run a record named, the export, the repository, it
       url === livePage ||
       url === livePreview ||
       url === exported ||
+      onwardAddresses.includes(url ?? '') ||
       (iconFilenames as readonly string[]).includes(url ?? '') ||
       url === 'http://www.w3.org/2000/svg'
     ) {
