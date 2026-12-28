@@ -1,0 +1,16 @@
+{
+  "checkId": "ci-bundle-check",
+  "runOn": "2026-12-28",
+  "planted": "The base stylesheet gains four shadow classes nothing uses, which grows the CSS by about one and a half per cent and the whole build by well under one, so only the CSS limit can catch it.",
+  "expected": "The bundle check fails, so the run does not go green.",
+  "kind": "configuration",
+  "outcome": "caught",
+  "inconclusiveReason": null,
+  "note": null,
+  "source": "replay",
+  "sourceCommit": "44893d4d620538998a949a453498bae2da32f8a1",
+  "sourceRunUrl": "https://github.com/async-digital-ltd/seen-to-fail/actions/runs/52300330666",
+  "trigger": "schedule",
+  "tool": "canfail",
+  "toolVersion": "0.2.1"
+}
